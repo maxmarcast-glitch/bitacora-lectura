@@ -1,5 +1,5 @@
 import { cliente } from './cliente'
-import type { Ejemplar, Libro, Perfil, Visibilidad } from './tipos'
+import type { CandidatoLibro, Ejemplar, Libro, Perfil, Visibilidad } from './tipos'
 
 async function idUsuario(): Promise<string> {
   const { data } = await cliente.auth.getSession()
@@ -65,6 +65,21 @@ export async function crearLibroManual(d: { titulo: string; autor: string; pagin
     .select().single()
   if (error) throw error
   return data as Libro
+}
+
+// Libro de Google u Open Library: se crea la primera vez y después lo comparten todos.
+// El índice único (fuente, fuente_id) hace que dos altas a la vez den 23505; en ese caso se lee el que ganó.
+export async function asegurarLibro(c: CandidatoLibro): Promise<Libro> {
+  const fila = {
+    fuente: c.fuente, fuente_id: c.fuente_id, isbn: c.isbn, titulo: c.titulo, autor: c.autor,
+    paginas: c.paginas, tapa_url: c.tapa_url, sinopsis: c.sinopsis,
+  }
+  const { data, error } = await cliente.from('libros').insert(fila).select().single()
+  if (!error) return data as Libro
+  if ((error as { code?: string }).code !== '23505') throw error
+  const { data: previo, error: e2 } = await cliente.from('libros').select().eq('fuente', c.fuente).eq('fuente_id', c.fuente_id).single()
+  if (e2) throw e2
+  return previo as Libro
 }
 
 async function guardarNota(ejemplarId: string, cambios: Partial<Ejemplar>) {

@@ -1,0 +1,33 @@
+{
+ "kind": "books#volumes",
+ "totalItems": 3,
+ "items": [
+  {
+   "id": "bnmFAAAAMAAJ",
+   "volumeInfo": {
+    "title": "Rayuela",
+    "authors": ["Julio Cortázar"],
+    "description": "Rayuela es una novela que se puede leer de varias maneras: en orden, o saltando entre capítulos según un tablero de dirección.",
+    "industryIdentifiers": [{"type": "ISBN_10", "identifier": "8489666156"}, {"type": "ISBN_13", "identifier": "9788432221552"}],
+    "pageCount": 635,
+    "imageLinks": {
+     "smallThumbnail": "http://books.google.com/books/content?id=bnmFAAAAMAAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+     "thumbnail": "http://books.google.com/books/content?id=bnmFAAAAMAAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+    }
+   }
+  },
+  {
+   "id": "sinIsbn13X",
+   "volumeInfo": {
+    "title": "Rayuela. Edición crítica",
+    "authors": ["Julio Cortázar", "Julio Ortega"],
+    "industryIdentifiers": [{"type": "ISBN_10", "identifier": "8420519120"}],
+    "imageLinks": {"thumbnail": "http://books.google.com/books/content?id=sinIsbn13X&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"}
+   }
+  },
+  {
+   "id": "sinNadaZZ",
+   "volumeInfo": {"title": "Rayuela (apuntes)"}
+  }
+ ]
+}

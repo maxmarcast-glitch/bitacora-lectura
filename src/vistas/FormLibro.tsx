@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import Modal from '../componentes/Modal'
+import BuscarLibro from './BuscarLibro'
 import { hoy } from '../lib/bitacora'
 import { actualizarEjemplar, actualizarLibroManual, agregarEjemplar, crearLibroManual, YaEnBiblioteca } from '../lib/datos'
 import type { Ejemplar, Estado } from '../lib/tipos'
@@ -17,11 +18,12 @@ interface Props {
   onYaEstaba?: (ejemplarId: string) => void
 }
 
-// Alta manual o edición (título, autor, estado, formato, género, páginas, fechas, motivo).
+// Alta (primero buscar; "Cargalo a mano" pasa al formulario manual) o edición (título, autor, estado, formato, género, páginas, fechas, motivo).
 // Título y autor solo se editan si el libro es manual y lo creó este usuario.
 export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar, onGuardado, onYaEstaba }: Props) {
   const libroActual = ejemplar?.libro
   const libroEditable = !ejemplar || (libroActual!.fuente === 'manual' && libroActual!.creado_por === ejemplar.usuario_id)
+  const [paso, setPaso] = useState<'buscar' | 'manual'>(ejemplar ? 'manual' : 'buscar')
   const [titulo, setTitulo] = useState(libroActual?.titulo ?? '')
   const [autor, setAutor] = useState(libroActual?.autor ?? '')
   const [estado, setEstado] = useState<Estado>(ejemplar?.estado ?? estadoInicial)
@@ -72,6 +74,14 @@ export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar
       else setErrGeneral(ejemplar ? 'No se pudo guardar el cambio. Probá de nuevo.' : 'No se pudo guardar el libro. Probá de nuevo.')
       setGuardando(false)
     }
+  }
+
+  if (paso === 'buscar') {
+    return (
+      <Modal titulo="Agregar libro" onCerrar={onCancelar}>
+        <BuscarLibro onCancelar={onCancelar} onGuardado={onGuardado} onYaEstaba={onYaEstaba} onManual={(t) => { setTitulo(t); setPaso('manual') }} />
+      </Modal>
+    )
   }
 
   return (

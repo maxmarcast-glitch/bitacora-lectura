@@ -28,7 +28,7 @@ vi.mock('../src/lib/cliente', () => ({
   },
 }))
 
-import { listarEjemplares, agregarEjemplar, actualizarEjemplar, borrarEjemplar, crearLibroManual, actualizarLibroManual, YaEnBiblioteca } from '../src/lib/datos'
+import { listarEjemplares, agregarEjemplar, actualizarEjemplar, borrarEjemplar, crearLibroManual, actualizarLibroManual, asegurarLibro, YaEnBiblioteca } from '../src/lib/datos'
 
 const libro = { id: 'l1', titulo: 'Dune' }
 const fila = { id: 'e1', libro_id: 'l1', libro, estado: 'porleer', notas: null }
@@ -154,5 +154,38 @@ describe('datos de ejemplares', () => {
     await actualizarLibroManual('l1', { titulo: 'Nuevo', autor: 'A' })
     expect(hechas('libros', 'update')[0].args[0]).toEqual({ titulo: 'Nuevo', autor: 'A', paginas: null })
     expect(hechas('libros', 'update')[0].filtros).toContainEqual(['eq', ['id', 'l1']])
+  })
+})
+
+describe('asegurarLibro', () => {
+  const candidato = {
+    fuente: 'google' as const, fuente_id: 'abc', isbn: '9788432221552', titulo: 'Rayuela', autor: 'Julio Cortázar',
+    paginas: 635, tapa_url: 'https://x/t.jpg', sinopsis: 'Una novela.',
+  }
+
+  it('inserta el libro externo con sus datos y sin creado_por', async () => {
+    responder = () => ({ data: { id: 'l9', ...candidato } })
+    const r = await asegurarLibro(candidato)
+    expect(r.id).toBe('l9')
+    const ins = hechas('libros', 'insert')
+    expect(ins).toHaveLength(1)
+    expect(ins[0].args[0]).toEqual(candidato)
+    expect(ins[0].args[0]).not.toHaveProperty('creado_por')
+    expect(hechas('libros', 'select')).toHaveLength(0)
+  })
+
+  it('si ya existe (23505) lo busca por fuente y fuente_id', async () => {
+    responder = (c) => c.op === 'insert'
+      ? { error: { code: '23505', message: 'duplicate key' } }
+      : { data: { id: 'l-previo', ...candidato } }
+    const r = await asegurarLibro(candidato)
+    expect(r.id).toBe('l-previo')
+    const sel = hechas('libros', 'select')[0]
+    expect(sel.filtros).toEqual(expect.arrayContaining([['eq', ['fuente', 'google']], ['eq', ['fuente_id', 'abc']]]))
+  })
+
+  it('otros errores se propagan', async () => {
+    responder = () => ({ error: { code: '42501', message: 'rls' } })
+    await expect(asegurarLibro(candidato)).rejects.toMatchObject({ code: '42501' })
   })
 })

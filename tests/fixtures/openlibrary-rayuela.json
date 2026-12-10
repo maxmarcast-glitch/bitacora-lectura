@@ -1,0 +1,74 @@
+{
+ "numFound": 299,
+ "start": 0,
+ "numFoundExact": true,
+ "num_found": 299,
+ "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+ "q": "Rayuela",
+ "offset": null,
+ "docs": [
+  {
+   "author_name": [
+    "Julio Cortázar"
+   ],
+   "cover_i": 1047466,
+   "isbn": [
+    "9788432221552",
+    "8489666156",
+    "9781535105873"
+   ],
+   "key": "/works/OL14860424W",
+   "number_of_pages_median": 633,
+   "title": "Rayuela"
+  },
+  {
+   "author_name": [
+    "Rita Gnutzmann"
+   ],
+   "isbn": [
+    "842051912X",
+    "9788420519128"
+   ],
+   "key": "/works/OL3653865W",
+   "number_of_pages_median": 149,
+   "title": "Rayuela, Julio Cortázar"
+  },
+  {
+   "author_name": [
+    "Brody, Robert."
+   ],
+   "isbn": [
+    "9780729300148",
+    "0729300145"
+   ],
+   "key": "/works/OL6720423W",
+   "number_of_pages_median": 86,
+   "title": "Julio Cortazar, Rayuela"
+  },
+  {
+   "author_name": [
+    "Brody, Robert."
+   ],
+   "cover_i": 8500532,
+   "isbn": [
+    "9780729300148",
+    "0729300145"
+   ],
+   "key": "/works/OL6720424W",
+   "number_of_pages_median": 85,
+   "title": "Julio Cortázar, Rayuela"
+  },
+  {
+   "author_name": [
+    "Luisa Fernanda Espina"
+   ],
+   "isbn": [
+    "9583008052",
+    "9789583008054"
+   ],
+   "key": "/works/OL13592326W",
+   "number_of_pages_median": 71,
+   "title": "Rayuela, Julio Cortázar"
+  }
+ ]
+}

@@ -140,3 +140,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 @media (prefers-reduced-motion:no-preference){ .bar i,.months i{transition:all .3s ease} }
 .tapa{flex:none;width:52px;height:74px;border-radius:4px 8px 8px 4px;object-fit:cover;background:var(--surface-2)}
 .tapa.big{width:68px;height:96px}
+.resultados{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+.resultado{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:44px;cursor:pointer;color:inherit;font:inherit}
+.resultado>span:last-child{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.resultado small{color:var(--muted)}
+.sinopsis{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sinopsis.clamp{display:-webkit-box;-webkit-line-clamp:4;line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.dlg .back{align-self:flex-start}

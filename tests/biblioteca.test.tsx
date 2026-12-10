@@ -14,10 +14,13 @@ const d = vi.hoisted(() => {
     actualizarEjemplar: vi.fn(),
     borrarEjemplar: vi.fn(),
     crearLibroManual: vi.fn(),
+    asegurarLibro: vi.fn(),
     actualizarLibroManual: vi.fn(),
   }
 })
+const busq = vi.hoisted(() => ({ buscarLibros: vi.fn() }))
 vi.mock('../src/lib/datos', () => d)
+vi.mock('../src/lib/busqueda', () => busq)
 
 import Biblioteca from '../src/vistas/Biblioteca'
 import { hoy } from '../src/lib/bitacora'
@@ -260,6 +263,23 @@ describe('Biblioteca: editar datos', () => {
     expect(d.actualizarEjemplar).toHaveBeenCalledWith('5', expect.objectContaining({ estado: 'leido', fin: hoy(), pagina_actual: 100 }))
   })
 
+  it('al agregar desde la búsqueda un libro que ya tenía avisa y abre su detalle', async () => {
+    const cand = { fuente: 'google', fuente_id: 'g1', isbn: null, titulo: 'Rayuela', autor: 'Cortázar', paginas: 600, tapa_url: null, sinopsis: null }
+    busq.buscarLibros.mockResolvedValue({ candidatos: [cand], fallaron: [] })
+    d.listarEjemplares.mockResolvedValue([pendiente])
+    d.asegurarLibro.mockResolvedValue({ id: 'l3' })
+    d.agregarEjemplar.mockRejectedValue(new d.YaEnBiblioteca('3'))
+    const u = userEvent.setup()
+    render(<Biblioteca />)
+    await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
+    await u.type(within(await screen.findByRole('dialog', { name: 'Agregar libro' })).getByRole('searchbox'), 'Rayuela')
+    const dlg = screen.getByRole('dialog', { name: 'Agregar libro' })
+    await u.click(await within(dlg).findByRole('button', { name: /Rayuela.*Cortázar/ }))
+    await u.click(within(dlg).getByRole('button', { name: 'Agregar a mi biblioteca' }))
+    expect(await screen.findByText('Ya está en tu biblioteca')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: /Rayuela/ })).toBeInTheDocument()
+  })
+
   it('la página actual no puede superar el total', async () => {
     const u = await abrir([propio], 'Mío')
     await u.click(screen.getByRole('button', { name: 'Editar datos' }))
@@ -276,6 +296,7 @@ describe('Biblioteca: agregar libro', () => {
   async function llenarYGuardar(u: ReturnType<typeof userEvent.setup>, titulo: string) {
     await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
     const dlg = await screen.findByRole('dialog', { name: 'Agregar libro' })
+    await u.click(within(dlg).getByRole('button', { name: 'Cargalo a mano' }))
     await u.type(within(dlg).getByLabelText('Título'), titulo)
     await u.click(within(dlg).getByRole('button', { name: 'Guardar libro' }))
   }
@@ -299,6 +320,7 @@ describe('Biblioteca: agregar libro', () => {
     const u = userEvent.setup()
     render(<Biblioteca />)
     await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
+    await u.click(screen.getByRole('button', { name: 'Cargalo a mano' }))
     await u.click(screen.getByRole('button', { name: 'Guardar libro' }))
     expect(await screen.findByText('Escribí el título del libro.')).toBeInTheDocument()
     expect(d.crearLibroManual).not.toHaveBeenCalled()
@@ -309,6 +331,7 @@ describe('Biblioteca: agregar libro', () => {
     const u = userEvent.setup()
     render(<Biblioteca />)
     await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
+    await u.click(screen.getByRole('button', { name: 'Cargalo a mano' }))
     await u.type(screen.getByLabelText('Título'), 'X')
     await u.selectOptions(screen.getByLabelText('Estado'), 'leyendo')
     await u.type(screen.getByLabelText('Páginas totales'), '100')
