@@ -62,7 +62,7 @@ async function nuevoEjemplar(u: Usuario, campos: Record<string, unknown> = {}) {
     .select()
     .single();
   if (error) throw new Error(error.message);
-  return data as { id: string; vis: string; notas_vis: string; usuario_id: string; libro_id: string };
+  return data as { id: string; vis: string; estado: string; vis_manual: boolean; usuario_id: string; libro_id: string };
 }
 
 describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
@@ -82,12 +82,11 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
       expect(data?.vis).toBe('amigos');
     });
 
-    it("'leido' → amigos y 'abandonado' → privado; notas → privado", async () => {
+    it("'leido' → amigos y 'abandonado' → privado", async () => {
       const leido = await nuevoEjemplar(A, { estado: 'leido' });
       const abandonado = await nuevoEjemplar(A, { estado: 'abandonado' });
       expect(leido.vis).toBe('amigos');
       expect(abandonado.vis).toBe('privado');
-      expect(leido.notas_vis).toBe('privado');
     });
 
     it('con vis_manual = true la visibilidad queda fija al cambiar el estado', async () => {
@@ -95,6 +94,22 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
       await A.db.from('ejemplares').update({ vis: 'todos', vis_manual: true }).eq('id', e.id);
       const { data } = await A.db.from('ejemplares').update({ estado: 'leido' }).eq('id', e.id).select().single();
       expect(data?.vis).toBe('todos');
+    });
+
+    it('cambiar vis a mano la deja fija aunque cambie el estado', async () => {
+      const e = await nuevoEjemplar(A, { estado: 'leyendo' });
+      const { data: manual } = await A.db.from('ejemplares').update({ vis: 'privado' }).eq('id', e.id).select().single();
+      expect(manual?.vis_manual).toBe(true);
+      const { data } = await A.db.from('ejemplares').update({ estado: 'leido' }).eq('id', e.id).select().single();
+      expect(data?.vis).toBe('privado');
+    });
+
+    it('volver vis_manual a false recalcula vis según el estado', async () => {
+      const e = await nuevoEjemplar(A, { estado: 'leido' });
+      await A.db.from('ejemplares').update({ vis: 'todos', vis_manual: true }).eq('id', e.id);
+      const { data } = await A.db.from('ejemplares').update({ vis_manual: false }).eq('id', e.id).select().single();
+      expect(data?.vis_manual).toBe(false);
+      expect(data?.vis).toBe('amigos');
     });
 
     it('usa los valores por defecto del perfil si existen', async () => {
@@ -106,7 +121,8 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
       expect(error).toBeNull();
       const e = await nuevoEjemplar(C, { estado: 'porleer' });
       expect(e.vis).toBe('todos');
-      expect(e.notas_vis).toBe('amigos');
+      const { data: n } = await C.db.from('notas').insert({ ejemplar_id: e.id, texto: 'n' }).select().single();
+      expect(n?.vis).toBe('amigos');
       const { data: f } = await C.db.from('frases').insert({ ejemplar_id: e.id, texto: 'hola' }).select().single();
       expect(f?.vis).toBe('todos');
     }, 30_000);
@@ -165,7 +181,7 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
       await A.db.from('perfiles').insert({ nombre: 'A' });
 
       const intentos = await Promise.all([
-        B.db.from('ejemplares').update({ notas: 'hackeado' }).eq('id', e.id).select(),
+        B.db.from('ejemplares').update({ estado: 'leido' }).eq('id', e.id).select(),
         B.db.from('ejemplares').delete().eq('id', e.id).select(),
         B.db.from('frases').update({ texto: 'hackeado' }).eq('id', f!.id).select(),
         B.db.from('frases').delete().eq('id', f!.id).select(),
@@ -176,8 +192,8 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
       ]);
       for (const r of intentos) expect(r.data ?? []).toHaveLength(0);
 
-      const { data: sigue } = await A.db.from('ejemplares').select('notas').eq('id', e.id).single();
-      expect(sigue?.notas).toBe('');
+      const { data: sigue } = await A.db.from('ejemplares').select('estado').eq('id', e.id).single();
+      expect(sigue?.estado).toBe('porleer');
       const { data: frase } = await A.db.from('frases').select('texto').eq('id', f!.id).single();
       expect(frase?.texto).toBe('mía');
       const { data: perfil } = await A.db.from('perfiles').select('nombre').eq('id', A.id).single();
@@ -199,6 +215,47 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
         B.db.from('libros').update({ creado_por: A.id }).eq('id', libroB.id),
       ]);
       for (const r of intentos) expect(r.error?.code).toMatch(/^(42501|23505)$/);
+    });
+  });
+
+  describe('notas', () => {
+    it("una nota nueva es 'privado' y B no la ve aunque el ejemplar sea 'todos'", async () => {
+      const e = await nuevoEjemplar(A, { vis: 'todos', vis_manual: true });
+      const { data: n, error } = await A.db.from('notas').insert({ ejemplar_id: e.id, texto: 'privada' }).select().single();
+      expect(error).toBeNull();
+      expect(n?.vis).toBe('privado');
+      expect(n?.usuario_id).toBe(A.id);
+      const { data } = await B.db.from('notas').select('ejemplar_id').eq('ejemplar_id', e.id);
+      expect(data).toHaveLength(0);
+    });
+
+    it("B ve la nota solo si la nota y el ejemplar son 'todos'", async () => {
+      const visible = await nuevoEjemplar(A, { vis: 'todos', vis_manual: true });
+      const oculto = await nuevoEjemplar(A, { estado: 'porleer' });
+      await A.db.from('notas').insert([
+        { ejemplar_id: visible.id, texto: 'a la vista', vis: 'todos' },
+        { ejemplar_id: oculto.id, texto: 'escondida', vis: 'todos' },
+      ]);
+      const { data } = await B.db.from('notas').select('ejemplar_id, texto').in('ejemplar_id', [visible.id, oculto.id]);
+      expect(data).toEqual([{ ejemplar_id: visible.id, texto: 'a la vista' }]);
+    });
+
+    it('B no puede crear ni modificar notas en el ejemplar de A', async () => {
+      const conNota = await nuevoEjemplar(A, { vis: 'todos', vis_manual: true });
+      const sinNota = await nuevoEjemplar(A, { vis: 'todos', vis_manual: true });
+      await A.db.from('notas').insert({ ejemplar_id: conNota.id, texto: 'mía', vis: 'todos' });
+
+      const insertar = await B.db.from('notas').insert({ ejemplar_id: sinNota.id, texto: 'intrusa' });
+      expect(insertar.error?.code).toBe('42501');
+      const suplantar = await B.db.from('notas').insert({ ejemplar_id: sinNota.id, texto: 'intrusa', usuario_id: A.id });
+      expect(suplantar.error?.code).toBe('42501');
+      const modificar = await B.db.from('notas').update({ texto: 'hackeada' }).eq('ejemplar_id', conNota.id).select();
+      expect(modificar.data ?? []).toHaveLength(0);
+      const borrar = await B.db.from('notas').delete().eq('ejemplar_id', conNota.id).select();
+      expect(borrar.data ?? []).toHaveLength(0);
+
+      const { data } = await A.db.from('notas').select('texto').eq('ejemplar_id', conNota.id).single();
+      expect(data?.texto).toBe('mía');
     });
   });
 
@@ -234,7 +291,7 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
 
   it('el rol anonymous no puede leer ninguna tabla', async () => {
     const { dataApi } = defaultDeriveNeonUrls(baseUrl!);
-    for (const tabla of ['perfiles', 'libros', 'ejemplares', 'frases']) {
+    for (const tabla of ['perfiles', 'libros', 'ejemplares', 'frases', 'notas']) {
       const r = await fetch(`${dataApi}/${tabla}?select=*`);
       const cuerpo = await r.text();
       expect(r.ok && cuerpo !== '[]', `${tabla}: ${r.status}`).toBe(false);
@@ -250,7 +307,7 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
                has_table_privilege('anonymous', c.oid, 'select,insert,update,delete') as anon
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r'`);
-      expect(rows.map((r) => r.relname).sort()).toEqual(['ejemplares', 'frases', 'libros', 'perfiles', 'schema_migrations']);
+      expect(rows.map((r) => r.relname).sort()).toEqual(['ejemplares', 'frases', 'libros', 'notas', 'perfiles', 'schema_migrations']);
       for (const r of rows) {
         expect(r.relrowsecurity, r.relname).toBe(true);
         expect(r.anon, r.relname).toBe(false);
