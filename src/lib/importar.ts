@@ -1,6 +1,6 @@
 import { buscarLibros } from './busqueda'
 import { recortar, TOPES } from './recortar'
-import { agregarEjemplar, agregarFrase, asegurarLibro, crearLibroManual, guardarPerfil, listarEjemplares, listarFrasesDeEjemplar, YaEnBiblioteca } from './datos'
+import { agregarEjemplar, agregarFrase, asegurarLibro, borrarLibroManual, crearLibroManual, guardarPerfil, listarEjemplares, listarFrasesDeEjemplar, YaEnBiblioteca } from './datos'
 import type { CandidatoLibro, Estado, Libro } from './tipos'
 
 export interface FraseVieja { texto: string; pagina: number; nota: string; creada: number }
@@ -164,7 +164,11 @@ export async function importar(
           ...(l.creado && { creado: aIso(l.creado) }), ...(l.actualizado && { actualizado: aIso(l.actualizado) }),
         })).id
       } catch (e) {
-        if (!(e instanceof YaEnBiblioteca)) throw e
+        if (!(e instanceof YaEnBiblioteca)) {
+          // No dejar huérfano el libro manual recién creado.
+          if (manual) try { await borrarLibroManual(libro.id) } catch { /* queda invisible para otros */ }
+          throw e
+        }
         // Ya estaba: se completan solo las frases que faltaron en una importación anterior.
         r.yaEstaban++
         r.saltados.push(l.titulo)

@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 
 const b = vi.hoisted(() => ({ buscarLibros: vi.fn() }))
 const d = vi.hoisted(() => ({
-  asegurarLibro: vi.fn(), crearLibroManual: vi.fn(), agregarEjemplar: vi.fn(), agregarFrase: vi.fn(),
+  asegurarLibro: vi.fn(), crearLibroManual: vi.fn(), borrarLibroManual: vi.fn(), agregarEjemplar: vi.fn(), agregarFrase: vi.fn(),
   guardarPerfil: vi.fn(), listarEjemplares: vi.fn(), listarFrasesDeEjemplar: vi.fn(),
   // La clase real vive en datos.ts; el mock expone una equivalente para que importar.ts la reconozca.
   YaEnBiblioteca: class YaEnBiblioteca extends Error { ejemplarId = 'x' },
@@ -105,6 +105,20 @@ describe('importar: elección del libro', () => {
     b.buscarLibros.mockResolvedValue({ candidatos: [cand('Ficciones', 'Jorge Luis Borges')], fallaron: [] })
     await importar(exp([libroViejo({ titulo: 'Ficciones: Antología', autor: 'J. L. Borges' })]), () => {})
     expect(d.asegurarLibro).toHaveBeenCalledTimes(1)
+  })
+  it('si falla el ejemplar de un libro cargado a mano, borra ese libro y sigue', async () => {
+    d.agregarEjemplar.mockRejectedValueOnce(new Error('23514'))
+    const r = await importar(exp([libroViejo(), libroViejo({ titulo: 'Otro' })]), () => {})
+    expect(d.borrarLibroManual).toHaveBeenCalledWith('M-Rayuela')
+    expect(d.borrarLibroManual).toHaveBeenCalledTimes(1)
+    expect(r.conError).toEqual(['Rayuela'])
+    expect(r.libros).toBe(1)
+  })
+  it('no borra un libro de catálogo si falla su ejemplar', async () => {
+    b.buscarLibros.mockResolvedValue({ candidatos: [cand('Rayuela', 'Julio Cortázar')], fallaron: [] })
+    d.agregarEjemplar.mockRejectedValueOnce(new Error('red'))
+    await importar(exp([libroViejo()]), () => {})
+    expect(d.borrarLibroManual).not.toHaveBeenCalled()
   })
   it('exige título exacto: uno parecido no alcanza', async () => {
     b.buscarLibros.mockResolvedValue({ candidatos: [cand('Rayuela y otros cuentos', 'Julio Cortázar')], fallaron: [] })

@@ -14,6 +14,7 @@ const d = vi.hoisted(() => {
     actualizarEjemplar: vi.fn(),
     borrarEjemplar: vi.fn(),
     crearLibroManual: vi.fn(),
+    borrarLibroManual: vi.fn(),
     asegurarLibro: vi.fn(),
     actualizarLibroManual: vi.fn(),
     listarFrasesDeEjemplar: vi.fn(),
@@ -333,6 +334,19 @@ describe('Biblioteca: agregar libro', () => {
     await u.type(within(dlg).getByLabelText('Título'), titulo)
     await u.click(within(dlg).getByRole('button', { name: 'Guardar libro' }))
   }
+
+  it('si falla el alta del ejemplar borra el libro manual recién creado y avisa', async () => {
+    const nuevo = ej('8', 'Huérfano', { estado: 'porleer' })
+    d.crearLibroManual.mockResolvedValue(nuevo.libro)
+    d.agregarEjemplar.mockRejectedValue(new Error('23514'))
+    d.borrarLibroManual.mockResolvedValue(undefined)
+    d.listarEjemplares.mockResolvedValue([])
+    const u = userEvent.setup()
+    render(<Biblioteca />)
+    await llenarYGuardar(u, 'Huérfano')
+    expect(await screen.findByText('No se pudo guardar el libro. Probá de nuevo.')).toBeInTheDocument()
+    expect(d.borrarLibroManual).toHaveBeenCalledWith('l8')
+  })
 
   it('crea el libro manual y el ejemplar', async () => {
     const nuevo = ej('7', 'Nuevo', { estado: 'porleer' })

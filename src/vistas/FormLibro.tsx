@@ -3,7 +3,7 @@ import CampoFoto from '../componentes/CampoFoto'
 import Modal from '../componentes/Modal'
 import BuscarLibro from './BuscarLibro'
 import { hoy } from '../lib/bitacora'
-import { actualizarEjemplar, actualizarLibroManual, agregarEjemplar, crearLibroManual, YaEnBiblioteca } from '../lib/datos'
+import { actualizarEjemplar, actualizarLibroManual, agregarEjemplar, borrarLibroManual, crearLibroManual, YaEnBiblioteca } from '../lib/datos'
 import type { Ejemplar, Estado } from '../lib/tipos'
 
 const GENEROS = ['Novela', 'Cuento', 'Ensayo', 'Filosofía', 'Fantasía', 'Ciencia ficción', 'Poesía', 'Historia', 'Manga', 'Técnico']
@@ -70,7 +70,15 @@ export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar
         onGuardado(await actualizarEjemplar(ejemplar.id, campos))
       } else {
         const libro = await crearLibroManual({ titulo: t, autor: autor.trim(), paginas: total || null, tapa_url: tapa })
-        onGuardado(await agregarEjemplar(libro.id, campos))
+        let nuevo
+        try {
+          nuevo = await agregarEjemplar(libro.id, campos)
+        } catch (err) {
+          // Sin ejemplar, el libro manual recién creado quedaría huérfano: se borra (si falla, queda invisible para otros).
+          try { await borrarLibroManual(libro.id) } catch { /* nada más que hacer */ }
+          throw err
+        }
+        onGuardado(nuevo)
       }
     } catch (e) {
       if (e instanceof YaEnBiblioteca && onYaEstaba) onYaEstaba(e.ejemplarId)

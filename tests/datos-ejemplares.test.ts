@@ -28,7 +28,7 @@ vi.mock('../src/lib/cliente', () => ({
   },
 }))
 
-import { listarEjemplares, agregarEjemplar, actualizarEjemplar, borrarEjemplar, crearLibroManual, actualizarLibroManual, asegurarLibro, YaEnBiblioteca } from '../src/lib/datos'
+import { borrarLibroManual, listarEjemplares, agregarEjemplar, actualizarEjemplar, borrarEjemplar, crearLibroManual, actualizarLibroManual, asegurarLibro, YaEnBiblioteca } from '../src/lib/datos'
 
 const libro = { id: 'l1', titulo: 'Dune' }
 const fila = { id: 'e1', libro_id: 'l1', libro, estado: 'porleer', notas: null }
@@ -49,6 +49,13 @@ describe('datos de ejemplares', () => {
     expect(r[0]).toMatchObject({ notas: 'buenísimo', notas_vis: 'amigos' })
     expect(r[1]).toMatchObject({ notas: '', notas_vis: 'privado', sin_nota: true })
     expect(r[0]).not.toHaveProperty('sin_nota')
+  })
+
+  it('borrarLibroManual borra solo si es manual', async () => {
+    responder = () => ({ error: null })
+    await borrarLibroManual('l9')
+    const [c] = hechas('libros', 'delete')
+    expect(c.filtros).toEqual([['eq', ['id', 'l9']], ['eq', ['fuente', 'manual']]])
   })
 
   it('crearLibroManual inserta con fuente manual y sin creado_por', async () => {

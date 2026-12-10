@@ -68,6 +68,13 @@ export async function crearLibroManual(d: { titulo: string; autor: string; pagin
   return data as Libro
 }
 
+// Borra un libro manual propio (la RLS solo deja borrar esos). Se usa para no dejar
+// huérfano el libro recién creado si después falla el alta del ejemplar.
+export async function borrarLibroManual(id: string): Promise<void> {
+  const { error } = await cliente.from('libros').delete().eq('id', id).eq('fuente', 'manual')
+  if (error) throw error
+}
+
 // Libro de Google u Open Library: se crea la primera vez y después lo comparten todos.
 // El índice único (fuente, fuente_id) hace que dos altas a la vez den 23505; en ese caso se lee el que ganó.
 export async function asegurarLibro(c: CandidatoLibro): Promise<Libro> {
