@@ -168,6 +168,18 @@ describe('GET /api/vista-previa: puertos y meta con >', () => {
   })
 })
 
+describe('GET /api/vista-previa: HTML hostil no bloquea (tiempo lineal)', () => {
+  it.each([['<meta '], ["<meta '"], ['<meta "'], ['<title '], ['<meta a="1" '] ])('100k repeticiones de %s terminan en menos de 200 ms', async (trozo) => {
+    fetchMock.mockImplementation(async () => html(trozo.repeat(100_000)))
+    await pedir('https://ejemplo.test/') // calienta JWT/jose
+    const antes = performance.now()
+    const r = await pedir('https://ejemplo.test/')
+    const ms = performance.now() - antes
+    expect(await r.json()).toEqual({})
+    expect(ms).toBeLessThan(200)
+  })
+})
+
 describe('GET /api/vista-previa: respuesta remota', () => {
   it('una respuesta que no es text/html devuelve {}', async () => {
     fetchMock.mockResolvedValue(html('<title>No</title>', 'application/json'))

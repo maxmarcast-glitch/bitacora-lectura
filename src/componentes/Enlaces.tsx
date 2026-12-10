@@ -16,7 +16,15 @@ function dominio(url: string): string {
 
 function Tarjeta({ enlace, onQuitar }: { enlace: Enlace; onQuitar: () => void }) {
   const [imagenRota, setImagenRota] = useState(false)
-  if (!esHttp(enlace.url)) return null
+  if (!esHttp(enlace.url)) {
+    // Lo guardado no es un link web: no se enlaza, pero se puede quitar (cuenta para `max`).
+    return (
+      <li className="enlace">
+        <span className="txt"><b>Link no válido</b></span>
+        <button className="btn text" type="button" aria-label="Quitar link" onClick={onQuitar}>Quitar</button>
+      </li>
+    )
+  }
   return (
     <li className="enlace">
       <a href={enlace.url} target="_blank" rel="noopener noreferrer">

@@ -153,20 +153,52 @@ function decodificar(s: string): string {
   })
 }
 
-function metas(html: string): Map<string, string> {
+const MAX_ANALISIS = 64 * 1024
+const MAX_METAS = 200
+
+// Recorre las etiquetas <meta> en tiempo lineal: indexOf + una pasada que lleva el estado de comillas.
+// Una etiqueta que no cierra corta el recorrido (nunca se vuelve a escanear desde el principio).
+function metas(cabeza: string, minusculas: string): Map<string, string> {
   const out = new Map<string, string>()
-  for (const tag of html.match(/<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi) ?? []) {
+  let pos = 0
+  for (let n = 0; n < MAX_METAS; n++) {
+    const ini = minusculas.indexOf('<meta', pos)
+    if (ini < 0) break
+    let i = ini + 5
+    let comilla = ''
+    for (; i < cabeza.length; i++) {
+      const c = cabeza[i]
+      if (comilla) { if (c === comilla) comilla = '' } else if (c === '"' || c === "'") comilla = c
+      else if (c === '>') break
+    }
+    if (i >= cabeza.length) break // sin cierre: no hay más que leer
+    pos = i + 1
+    if (!/[\s/]/.test(cabeza[ini + 5] ?? '')) continue // <metadata>, <meta-algo>
     const attrs: Record<string, string> = {}
-    for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? ''
+    for (const m of cabeza.slice(ini + 5, i).matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? ''
     const clave = (attrs.property || attrs.name || '').toLowerCase()
     if (clave && attrs.content !== undefined && !out.has(clave)) out.set(clave, attrs.content)
   }
   return out
 }
 
+function tituloHtml(cabeza: string, minusculas: string): string {
+  const ini = minusculas.indexOf('<title')
+  if (ini < 0) return ''
+  const abre = cabeza.indexOf('>', ini)
+  if (abre < 0) return ''
+  const cierra = minusculas.indexOf('</title', abre)
+  return cierra < 0 ? '' : cabeza.slice(abre + 1, cierra)
+}
+
 function extraer(html: string, base: URL): { titulo?: string; imagen?: string } {
-  const m = metas(html)
-  const crudo = m.get('og:title') || /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || ''
+  // Solo se analiza el principio (hasta </head> o 64 KB): ahí viven los metadatos.
+  let cabeza = html.slice(0, MAX_ANALISIS)
+  const fin = cabeza.toLowerCase().indexOf('</head')
+  if (fin >= 0) cabeza = cabeza.slice(0, fin)
+  const minusculas = cabeza.toLowerCase()
+  const m = metas(cabeza, minusculas)
+  const crudo = m.get('og:title') || tituloHtml(cabeza, minusculas)
   const titulo = decodificar(crudo).replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO)
   let imagen: string | undefined
   const og = decodificar(m.get('og:image') || m.get('og:image:url') || '').trim()

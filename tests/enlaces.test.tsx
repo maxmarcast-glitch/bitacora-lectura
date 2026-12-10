@@ -157,6 +157,19 @@ describe('<Enlaces>: seguridad y ediciones rápidas', () => {
     expect(document.querySelector('img')).toBeNull()
   })
 
+  it('un link guardado no válido se muestra como "Link no válido" y se puede quitar (libera el max)', async () => {
+    const u = userEvent.setup()
+    const onCambio = vi.fn()
+    render(<Caja max={1} onCambio={onCambio} inicial={[{ url: 'javascript:alert(1)', titulo: 'Malo', imagen: 'https://i.test/a.png' }]} />)
+    expect(screen.getByText('Link no válido')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(document.querySelector('img')).toBeNull()
+    expect(screen.queryByLabelText('Pegá un link')).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Quitar link' }))
+    expect(onCambio).toHaveBeenCalledWith([])
+    expect(await screen.findByLabelText('Pegá un link')).toBeInTheDocument()
+  })
+
   it('la imagen http(s) lleva referrerpolicy no-referrer', () => {
     render(<Caja inicial={[{ url: 'https://ok.com/', titulo: 'B', imagen: 'https://i.test/a.png' }]} />)
     expect(document.querySelector('img')).toHaveAttribute('referrerpolicy', 'no-referrer')
