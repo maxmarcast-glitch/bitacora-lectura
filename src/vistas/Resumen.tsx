@@ -112,6 +112,11 @@ export default function Resumen({ anio = new Date().getFullYear() }: { anio?: nu
           ))}
         </div>
       )}
+      <div className="panel">
+        <h2>Tu Bitácora anterior</h2>
+        <p className="small" style={{ margin: '0 0 10px' }}>¿Tenías libros y frases en la versión anterior? Los podés traer acá.</p>
+        <a className="btn tonal" href="#importar">Traer mi Bitácora anterior</a>
+      </div>
       <Toast aviso={aviso} onCerrar={() => setAviso(null)} />
     </>
   )

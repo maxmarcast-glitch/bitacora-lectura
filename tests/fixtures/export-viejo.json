@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "exportado": "2026-12-10T15:35:40.412Z",
+  "meta": 12,
+  "libros": [
+    {
+      "titulo": "Rayuela",
+      "autor": "Julio Cortázar",
+      "estado": "leido",
+      "genero": "Novela",
+      "formato": "papel",
+      "paginas": 600,
+      "paginaActual": 600,
+      "inicio": "2026-01-02",
+      "fin": "2026-02-10",
+      "motivo": "",
+      "puntaje": 5,
+      "notas": "Genial",
+      "creado": 1767000000000,
+      "actualizado": 1770000000000,
+      "frases": [
+        { "id": "f1", "texto": "Andábamos sin buscarnos", "pagina": 12, "nota": "clásica", "creada": 1767100000000 },
+        { "id": "f2", "texto": "Segunda frase", "pagina": null, "nota": "", "creada": 1767200000000 }
+      ],
+      "id": "a1"
+    },
+    {
+      "titulo": "Ficciones: Antología",
+      "autor": "Jorge Luis Borges",
+      "estado": "abandonado",
+      "genero": "",
+      "formato": "",
+      "paginas": 200,
+      "paginaActual": 50,
+      "inicio": "2026-03-01",
+      "fin": "",
+      "motivo": "Muy denso",
+      "puntaje": 0,
+      "notas": "",
+      "creado": 1768000000000,
+      "actualizado": 1768500000000,
+      "frases": [],
+      "id": "a2"
+    },
+    {
+      "titulo": "El túnel",
+      "autor": "Ernesto Sábato",
+      "estado": "leyendo",
+      "genero": "",
+      "formato": "",
+      "paginas": 150,
+      "paginaActual": 30,
+      "inicio": "2026-04-01",
+      "fin": "",
+      "motivo": "",
+      "puntaje": 0,
+      "notas": "",
+      "creado": 1769000000000,
+      "actualizado": 1769500000000,
+      "frases": [],
+      "id": "a3"
+    },
+    {
+      "titulo": "Sin autor",
+      "autor": "",
+      "estado": "porleer",
+      "genero": "",
+      "formato": "",
+      "paginas": 0,
+      "paginaActual": 0,
+      "inicio": "",
+      "fin": "",
+      "motivo": "",
+      "puntaje": 0,
+      "notas": "",
+      "creado": 1769900000000,
+      "actualizado": 0,
+      "frases": [],
+      "id": "a4"
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import Biblioteca from './vistas/Biblioteca'
 import Frases from './vistas/Frases'
 import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
+import Importar from './vistas/Importar'
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash)
@@ -66,7 +67,8 @@ export default function App() {
         {perfil === null || hash === '#perfil'
           ? <Perfil perfil={perfil} onGuardado={guardado} />
           : hash === '#frases' ? <Frases />
-            : hash === '#resumen' ? <Resumen /> : <Biblioteca />}
+            : hash === '#resumen' ? <Resumen />
+              : hash === '#importar' ? <Importar /> : <Biblioteca />}
       </main>
     </>
   )

@@ -37,7 +37,7 @@ export class YaEnBiblioteca extends Error {
 }
 
 const SELECT_EJEMPLAR = '*, libro:libros(*), notas(texto,vis)'
-const COLUMNAS = ['estado', 'formato', 'genero', 'paginas', 'pagina_actual', 'inicio', 'fin', 'motivo', 'puntaje', 'vis', 'vis_manual', 'enlaces'] as const
+const COLUMNAS = ['estado', 'formato', 'genero', 'paginas', 'pagina_actual', 'inicio', 'fin', 'motivo', 'puntaje', 'vis', 'vis_manual', 'enlaces', 'creado', 'actualizado'] as const
 
 // La nota vive en su propia tabla; acá se aplana a notas / notas_vis.
 function aEjemplar(fila: Record<string, unknown>): Ejemplar {
@@ -191,6 +191,8 @@ export interface DatosFrase {
   enlace?: Enlace | null
   // Solo si el usuario eligió una: si no, la base aplica la de su perfil.
   vis?: Visibilidad
+  // Solo al importar la Bitácora anterior: conserva la fecha original.
+  creada?: string
 }
 
 export async function listarFrases(): Promise<FraseConEjemplar[]> {
