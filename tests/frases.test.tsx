@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
@@ -34,6 +34,12 @@ const ficciones = ej('2', 'Ficciones', 'Jorge Luis Borges', { notas: 'cuentos' }
 const f1 = fr('f1', 'El miedo es el asesino de la mente', dune, { pagina: 12, nota: 'Litania', creada: '2026-03-01T00:00:00Z' })
 const f2 = fr('f2', 'El tiempo es la sustancia de que estoy hecho', ficciones, { creada: '2026-02-01T00:00:00Z' })
 const f3 = fr('f3', 'Un arrebato de poesía', ficciones, { nota: 'Álgebra', creada: '2026-01-01T00:00:00Z' })
+
+// El botón flotante (en App) pide agregar por la URL; la vista lo atiende.
+async function pedirAgregar() {
+  act(() => { window.location.hash = '#frases?agregar=1' })
+  await screen.findByRole('dialog', { name: 'Agregar frase' })
+}
 
 let azar: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -243,7 +249,7 @@ describe('Frases: agregar y editar', () => {
   it('sin texto muestra "Escribí la frase." y no guarda', async () => {
     const u = await abrir([f1])
     await screen.findByText('Una de tus frases')
-    await u.click(screen.getByRole('button', { name: '+ Agregar frase' }))
+    await pedirAgregar()
     await u.click(screen.getByRole('button', { name: 'Guardar frase' }))
     expect(screen.getByText('Escribí la frase.')).toBeInTheDocument()
     expect(d.agregarFrase).not.toHaveBeenCalled()
@@ -252,7 +258,7 @@ describe('Frases: agregar y editar', () => {
   it('página inválida no guarda', async () => {
     const u = await abrir([f1])
     await screen.findByText('Una de tus frases')
-    await u.click(screen.getByRole('button', { name: '+ Agregar frase' }))
+    await pedirAgregar()
     await u.type(screen.getByLabelText('Frase'), 'Hola')
     await u.type(screen.getByLabelText('Página'), '0')
     await u.click(screen.getByRole('button', { name: 'Guardar frase' }))
@@ -264,7 +270,7 @@ describe('Frases: agregar y editar', () => {
     d.agregarFrase.mockImplementation(async (x: Record<string, unknown>) => ({ ...x, id: 'nueva', usuario_id: 'u', vis: 'todos', creada: '2026-04-01T00:00:00Z' }))
     const u = await abrir([f1])
     await screen.findByText('Una de tus frases')
-    await u.click(screen.getByRole('button', { name: '+ Agregar frase' }))
+    await pedirAgregar()
     await u.selectOptions(screen.getByLabelText('Libro'), '2')
     await u.type(screen.getByLabelText('Frase'), '  Nueva frase  ')
     await u.type(screen.getByLabelText('Página'), '7')
@@ -281,7 +287,7 @@ describe('Frases: agregar y editar', () => {
     d.agregarFrase.mockRejectedValue(new Error('x'))
     const u = await abrir([f1])
     await screen.findByText('Una de tus frases')
-    await u.click(screen.getByRole('button', { name: '+ Agregar frase' }))
+    await pedirAgregar()
     await u.type(screen.getByLabelText('Frase'), 'No se pierde')
     await u.click(screen.getByRole('button', { name: 'Guardar frase' }))
     expect(await screen.findByText('No se pudo guardar la frase. Probá de nuevo.')).toBeInTheDocument()
@@ -302,5 +308,25 @@ describe('Frases: agregar y editar', () => {
     await u.click(screen.getByRole('button', { name: 'Guardar frase' }))
     expect(d.actualizarFrase).toHaveBeenCalledWith('f1', { texto: 'Cambiada', pagina: 12, nota: 'Litania', enlace: null })
     expect(await screen.findByText('Se guardó la frase.')).toBeInTheDocument()
+  })
+})
+
+describe('Frases: Ver libro', () => {
+  it('cada tarjeta (también la de arriba) lleva a la biblioteca con ese libro abierto', async () => {
+    azar.mockReturnValue(0) // la de arriba es f1
+    await abrir([f1, f2])
+    await screen.findByText('Una de tus frases')
+    const enlaces = screen.getAllByRole('link', { name: 'Ver libro' })
+    expect(enlaces).toHaveLength(3) // azar + 2 tarjetas
+    expect(within(tarjetaAzar()).getByRole('link', { name: 'Ver libro' })).toHaveAttribute('href', '#biblioteca?libro=1')
+    expect(within(lista().querySelectorAll('article')[1] as HTMLElement).getByRole('link', { name: 'Ver libro' })).toHaveAttribute('href', '#biblioteca?libro=2')
+  })
+
+  it('el pedido de agregar se atiende una sola vez y limpia la URL', async () => {
+    await abrir([f1])
+    await screen.findByText('Una de tus frases')
+    act(() => { window.location.hash = '#frases?agregar=1' })
+    expect(await screen.findByRole('dialog', { name: 'Agregar frase' })).toBeInTheDocument()
+    expect(window.location.hash).toBe('#frases')
   })
 })

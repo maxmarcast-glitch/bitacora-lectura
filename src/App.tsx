@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { hashAgregar, useRuta } from './lib/ruta'
 import { cliente, useSesion } from './lib/cliente'
 import { obtenerPerfil } from './lib/datos'
 import type { Perfil as PerfilT } from './lib/tipos'
@@ -9,19 +10,21 @@ import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
 import Importar from './vistas/Importar'
 
-function useHash() {
-  const [hash, setHash] = useState(window.location.hash)
-  useEffect(() => {
-    const alCambiar = () => setHash(window.location.hash)
-    window.addEventListener('hashchange', alCambiar)
-    return () => window.removeEventListener('hashchange', alCambiar)
-  }, [])
-  return hash
+const ICONOS: Record<'biblioteca' | 'frases' | 'resumen', string> = {
+  biblioteca: 'M5 4v16M10 4v16M14.5 5l4.5 14.5',
+  frases: 'M9 8H5v5h3c0 2-1 3-3 3M19 8h-4v5h3c0 2-1 3-3 3',
+  resumen: 'M5 20V11M12 20V4M19 20v-6',
+}
+const SECCIONES: [keyof typeof ICONOS, string][] = [['biblioteca', 'Biblioteca'], ['frases', 'Frases'], ['resumen', 'Resumen']]
+
+function iniciales(nombre: string | undefined): string {
+  const letras = (nombre ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => [...p][0].toUpperCase())
+  return letras.join('') || '?'
 }
 
 export default function App() {
   const { usuario, cargando } = useSesion()
-  const hash = useHash()
+  const { vista: vistaRuta } = useRuta()
   const [perfil, setPerfil] = useState<PerfilT | null | undefined>(undefined)
   const [falloPerfil, setFalloPerfil] = useState(false)
   const idUsuario = usuario?.id
@@ -51,25 +54,40 @@ export default function App() {
     window.location.hash = ''
   }
 
+  // Sin perfil todavía lo único que se puede hacer es completarlo.
+  const vista = perfil === null ? 'perfil' : vistaRuta
+  const agregable = vista === 'biblioteca' || vista === 'frases'
+
   return (
     <>
       <header className="top">
         <div className="top-in">
-          <strong>Bitácora de lectura</strong>
-          <a href="#biblioteca">Biblioteca</a>
-          <a href="#frases">Frases</a>
-          <a href="#resumen">Resumen</a>
-          <a href="#perfil">Perfil</a>
+          <h1 className="brand">Bitácora <span>de lectura</span></h1>
+          <nav className="tabs" aria-label="Secciones">
+            {SECCIONES.map(([v, texto]) => (
+              <a key={v} href={`#${v}`} aria-current={vista === v ? 'page' : undefined}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={ICONOS[v]} /></svg>
+                {texto}
+              </a>
+            ))}
+          </nav>
+          <a className="me" href="#perfil" aria-label="Mi perfil" aria-current={vista === 'perfil' ? 'page' : undefined}>
+            {perfil?.foto_url ? <img src={perfil.foto_url} alt="" /> : <span aria-hidden="true">{iniciales(perfil?.nombre)}</span>}
+          </a>
           <button type="button" className="btn text" onClick={() => cliente.auth.signOut()}>Salir</button>
         </div>
       </header>
       <main>
-        {perfil === null || hash === '#perfil'
-          ? <Perfil perfil={perfil} onGuardado={guardado} />
-          : hash === '#frases' ? <Frases />
-            : hash === '#resumen' ? <Resumen />
-              : hash === '#importar' ? <Importar /> : <Biblioteca />}
+        {vista === 'perfil' ? <Perfil perfil={perfil} onGuardado={guardado} />
+          : vista === 'frases' ? <Frases />
+            : vista === 'resumen' ? <Resumen />
+              : vista === 'importar' ? <Importar /> : <Biblioteca />}
       </main>
+      {agregable && (
+        <button type="button" className="btn fab" onClick={() => { window.location.hash = hashAgregar(vista) }}>
+          {vista === 'frases' ? '+ Agregar frase' : '+ Agregar libro'}
+        </button>
+      )}
     </>
   )
 }

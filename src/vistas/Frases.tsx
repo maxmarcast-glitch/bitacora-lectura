@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import Enlaces from '../componentes/Enlaces'
 import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
 import Toast, { type AvisoToast } from '../componentes/Toast'
+import { consumirParams, hashAgregar, useRuta } from '../lib/ruta'
 import { normalizar } from '../lib/bitacora'
 import { actualizarFrase, agregarFrase, borrarFrase, listarEjemplares, listarFrases, type FraseConEjemplar } from '../lib/datos'
 import type { Ejemplar } from '../lib/tipos'
@@ -10,6 +11,10 @@ import FormFrase, { type CamposFrase } from './FormFrase'
 export function textoParaCopiar(f: FraseConEjemplar): string {
   const { autor, titulo } = f.ejemplar.libro
   return `«${f.texto}» — ${autor ? `${autor}, ` : ''}${titulo}`
+}
+
+function VerLibro({ frase: f }: { frase: FraseConEjemplar }) {
+  return <a className="mini" href={`#biblioteca?libro=${f.ejemplar.id}`}>Ver libro</a>
 }
 
 function Cita({ frase: f, extra, children }: { frase: FraseConEjemplar; extra: ReactNode; children?: ReactNode }) {
@@ -45,6 +50,19 @@ export default function Frases() {
     } catch { setFallo(true) }
   }, [])
   useEffect(() => { void recargar() }, [recargar])
+
+  // El botón flotante pide agregar por la URL. Sin libros no hay dónde guardar la frase: se empieza por el libro.
+  const { vista, params } = useRuta()
+  const pideAgregar = vista === 'frases' && params.has('agregar')
+  useEffect(() => {
+    if (!pideAgregar || (!frases && !fallo)) return
+    if (libros.length) {
+      setFormulario('nueva')
+      consumirParams('frases')
+    } else {
+      window.location.hash = hashAgregar('biblioteca')
+    }
+  }, [pideAgregar, frases, fallo, libros])
 
   useEffect(() => {
     if (!aviso) return
@@ -155,7 +173,7 @@ export default function Frases() {
     <div className="qlist">
       {visibles.map((f) => (
         <article key={f.id} className="quote">
-          <Cita frase={f} extra={<button className="mini" type="button" onClick={() => void copiar(f)}>Copiar</button>}>
+          <Cita frase={f} extra={<><button className="mini" type="button" onClick={() => void copiar(f)}>Copiar</button><VerLibro frase={f} /></>}>
             {f.enlace && <Enlaces valor={[f.enlace]} max={1} onCambio={(l) => cambiar(f, { enlace: l[0] ?? null })} />}
           </Cita>
           <div className="inline">
@@ -176,12 +194,12 @@ export default function Frases() {
           <Cita frase={elegida} extra={<>
             {frases!.length > 1 && <button className="mini" type="button" onClick={otra}>Mostrar otra</button>}
             <button className="mini" type="button" onClick={() => void copiar(elegida)}>Copiar</button>
+            <VerLibro frase={elegida} />
           </>} />
         </article>
       )}
       <div className="toolbar">
         <input className="field search" type="search" placeholder="Buscar en frases, libros o autores" aria-label="Buscar frases" value={q} onChange={(ev) => setQ(ev.target.value)} />
-        {libros.length > 0 && <button className="btn" type="button" onClick={() => setFormulario('nueva')}>+ Agregar frase</button>}
       </div>
       {cuerpo}
       {formulario && (

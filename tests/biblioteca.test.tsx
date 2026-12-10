@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
@@ -42,6 +42,13 @@ function ej(id: string, titulo: string, extra: Partial<Ejemplar> = {}, autor = '
 
 const dune = ej('1', 'Dune', { estado: 'leyendo', paginas: 200, pagina_actual: 50, genero: 'Ciencia ficción' }, 'Frank Herbert')
 const ficciones = ej('2', 'Ficciones', { estado: 'leido', puntaje: 4, paginas: 180 }, 'Borges')
+// El botón flotante (en App) pide agregar por la URL; la vista lo atiende.
+async function pedirAgregar() {
+  await screen.findByLabelText('Buscar libros')
+  act(() => { window.location.hash = '#biblioteca?agregar=1' })
+  await screen.findByRole('dialog', { name: 'Agregar libro' })
+}
+
 const pendiente = ej('3', 'Rayuela', { estado: 'porleer', paginas: 600 }, 'Cortázar')
 
 beforeEach(() => {
@@ -276,7 +283,7 @@ describe('Biblioteca: editar datos', () => {
     d.agregarEjemplar.mockRejectedValue(new d.YaEnBiblioteca('3'))
     const u = userEvent.setup()
     render(<Biblioteca />)
-    await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
+    await pedirAgregar()
     await u.type(within(await screen.findByRole('dialog', { name: 'Agregar libro' })).getByRole('searchbox'), 'Rayuela')
     const dlg = screen.getByRole('dialog', { name: 'Agregar libro' })
     await u.click(await within(dlg).findByRole('button', { name: /Rayuela.*Cortázar/ }))
@@ -299,7 +306,7 @@ describe('Biblioteca: editar datos', () => {
 
 describe('Biblioteca: agregar libro', () => {
   async function llenarYGuardar(u: ReturnType<typeof userEvent.setup>, titulo: string) {
-    await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
+    await pedirAgregar()
     const dlg = await screen.findByRole('dialog', { name: 'Agregar libro' })
     await u.click(within(dlg).getByRole('button', { name: 'Cargalo a mano' }))
     await u.type(within(dlg).getByLabelText('Título'), titulo)
@@ -324,7 +331,7 @@ describe('Biblioteca: agregar libro', () => {
     d.listarEjemplares.mockResolvedValue([])
     const u = userEvent.setup()
     render(<Biblioteca />)
-    await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
+    await pedirAgregar()
     await u.click(screen.getByRole('button', { name: 'Cargalo a mano' }))
     await u.click(screen.getByRole('button', { name: 'Guardar libro' }))
     expect(await screen.findByText('Escribí el título del libro.')).toBeInTheDocument()
@@ -335,7 +342,7 @@ describe('Biblioteca: agregar libro', () => {
     d.listarEjemplares.mockResolvedValue([])
     const u = userEvent.setup()
     render(<Biblioteca />)
-    await u.click(await screen.findByRole('button', { name: '+ Agregar libro' }))
+    await pedirAgregar()
     await u.click(screen.getByRole('button', { name: 'Cargalo a mano' }))
     await u.type(screen.getByLabelText('Título'), 'X')
     await u.selectOptions(screen.getByLabelText('Estado'), 'leyendo')

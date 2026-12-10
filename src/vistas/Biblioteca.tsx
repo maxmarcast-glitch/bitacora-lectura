@@ -3,6 +3,7 @@ import Estrellas from '../componentes/Estrellas'
 import Tapa from '../componentes/Tapa'
 import Toast, { type AvisoToast } from '../componentes/Toast'
 import { ESTADOS, filtrar, ordenar, pct, type Filtro, type Orden } from '../lib/bitacora'
+import { consumirParams, useRuta } from '../lib/ruta'
 import { borrarEjemplar, listarEjemplares, YaEnBiblioteca } from '../lib/datos'
 import type { Ejemplar } from '../lib/tipos'
 import DetalleLibro from './DetalleLibro'
@@ -25,6 +26,21 @@ export default function Biblioteca() {
     try { setLista(await listarEjemplares()); setFallo(false) } catch { setFallo(true) }
   }, [])
   useEffect(() => { void recargar() }, [recargar])
+
+  // Pedidos que llegan por la URL: el botón flotante (?agregar) y «Ver libro» desde Frases (?libro=<id>).
+  const { vista, params } = useRuta()
+  const pideAgregar = vista === 'biblioteca' && params.has('agregar')
+  const pideLibro = vista === 'biblioteca' ? params.get('libro') : null
+  useEffect(() => {
+    if (!pideAgregar) return
+    setAgregando(true)
+    consumirParams('biblioteca')
+  }, [pideAgregar])
+  useEffect(() => {
+    if (!pideLibro || !lista) return
+    if (lista.some((x) => x.id === pideLibro)) setAbierto(pideLibro)
+    consumirParams('biblioteca')
+  }, [pideLibro, lista])
 
   useEffect(() => {
     if (!aviso) return
@@ -72,7 +88,10 @@ export default function Biblioteca() {
     <div className="empty">
       <h2>Tu biblioteca está vacía</h2>
       <p>Sumá el libro que estás leyendo o alguno que tengas pendiente. Después vas a poder registrar tu avance, puntuarlo y guardar sus frases.</p>
-      <button className="btn" type="button" onClick={() => setAgregando(true)}>Agregar mi primer libro</button>
+      <div className="actions">
+        <button className="btn" type="button" onClick={() => setAgregando(true)}>Agregar mi primer libro</button>
+        <a className="btn tonal" href="#importar">Importar mi Bitácora anterior</a>
+      </div>
     </div>
   )
   else if (!visibles.length) cuerpo = (
@@ -115,7 +134,6 @@ export default function Biblioteca() {
           <option value="autor">Autor (A a Z)</option>
           <option value="puntaje">Mejor puntuados</option>
         </select>
-        <button className="btn" type="button" onClick={() => setAgregando(true)}>+ Agregar libro</button>
       </div>
       <div className="chips" role="group" aria-label="Filtrar por estado">
         {CHIPS.map(([k, t]) => (
