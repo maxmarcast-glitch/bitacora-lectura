@@ -70,6 +70,20 @@ describe('buscarLibros', () => {
     expect(candidatos[1].tapa_url).toBeNull()
   })
 
+  it('recorta título, autor y sinopsis a los topes de la base', async () => {
+    const largo = 'x'.repeat(600)
+    simular(
+      () => json({ items: [{ id: 'g1', volumeInfo: { title: largo, authors: [largo], description: 'y'.repeat(12000) } }] }),
+      () => json({ docs: [{ key: '/works/OL1W', title: largo, author_name: [largo, largo] }] }),
+    )
+    const { candidatos } = await buscarLibros('largo')
+    for (const c of candidatos) {
+      expect(c.titulo).toHaveLength(500)
+      expect(c.autor).toHaveLength(500)
+    }
+    expect(candidatos[0].sinopsis).toHaveLength(10000)
+  })
+
   it('junta Google primero y descarta de Open Library los de ISBN que ya vino de Google', async () => {
     simular(() => json(google), () => json(openlibrary))
     const { candidatos, fallaron } = await buscarLibros('Rayuela')

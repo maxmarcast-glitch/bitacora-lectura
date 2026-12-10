@@ -1,3 +1,4 @@
+import { recortar, TOPES } from './recortar'
 import type { CandidatoLibro } from './tipos'
 
 export type Proveedor = 'google' | 'openlibrary'
@@ -40,9 +41,9 @@ function normalizarGoogle(v: VolumenGoogle): { candidato: CandidatoLibro; isbns:
   const isbn10 = ids.find((x) => x.type === 'ISBN_10')?.identifier
   return {
     candidato: {
-      fuente: 'google', fuente_id: v.id, isbn: isbn13 ?? isbn10 ?? null, titulo: info.title,
-      autor: (info.authors ?? []).join(', '), paginas: info.pageCount || null, tapa_url: tapaGoogle(info.imageLinks),
-      sinopsis: (info.description && textoPlano(info.description)) || null,
+      fuente: 'google', fuente_id: v.id, isbn: isbn13 ?? isbn10 ?? null, titulo: recortar(info.title, TOPES.titulo),
+      autor: recortar((info.authors ?? []).join(', '), TOPES.autor), paginas: info.pageCount || null, tapa_url: tapaGoogle(info.imageLinks),
+      sinopsis: (info.description && recortar(textoPlano(info.description), TOPES.sinopsis)) || null,
     },
     isbns: ids.filter((x) => x.type.startsWith('ISBN')).map((x) => x.identifier),
   }
@@ -54,7 +55,7 @@ function normalizarOpenLibrary(d: DocOpenLibrary): { candidato: CandidatoLibro; 
   return {
     candidato: {
       fuente: 'openlibrary', fuente_id: d.key.replace(/^\/works\//, ''), isbn: isbns.find((x) => x.length === 13) ?? isbns[0] ?? null,
-      titulo: d.title, autor: (d.author_name ?? []).join(', '), paginas: d.number_of_pages_median || null,
+      titulo: recortar(d.title, TOPES.titulo), autor: recortar((d.author_name ?? []).join(', '), TOPES.autor), paginas: d.number_of_pages_median || null,
       tapa_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null, sinopsis: null,
     },
     isbns,

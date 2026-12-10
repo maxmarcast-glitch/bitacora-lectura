@@ -35,6 +35,17 @@ beforeEach(() => {
 })
 
 describe('parsearExport', () => {
+  it('recorta los campos a los topes de la base', () => {
+    const libro = {
+      titulo: 't'.repeat(600), autor: 'a'.repeat(600), genero: 'g'.repeat(300), formato: 'f'.repeat(300),
+      motivo: 'm'.repeat(3000), notas: 'n'.repeat(25000),
+      frases: [{ texto: 'x'.repeat(6000), nota: 'y'.repeat(6000), pagina: 1, creada: 1 }],
+    }
+    const [l] = parsearExport(JSON.stringify({ version: 1, libros: [libro] })).libros
+    expect([l.titulo.length, l.autor.length, l.genero.length, l.formato.length, l.motivo.length, l.notas.length]).toEqual([500, 500, 200, 200, 2000, 20000])
+    expect([l.frases[0].texto.length, l.frases[0].nota.length]).toEqual([5000, 5000])
+  })
+
   const MSG = 'Ese texto no es una exportación de la Bitácora'
   it('rechaza lo que no es JSON', () => {
     expect(() => parsearExport('hola')).toThrow(ExportInvalido)

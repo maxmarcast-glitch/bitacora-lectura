@@ -1,4 +1,5 @@
 import { buscarLibros } from './busqueda'
+import { recortar, TOPES } from './recortar'
 import { agregarEjemplar, agregarFrase, asegurarLibro, crearLibroManual, guardarPerfil, listarEjemplares, listarFrasesDeEjemplar, YaEnBiblioteca } from './datos'
 import type { CandidatoLibro, Estado, Libro } from './tipos'
 
@@ -39,17 +40,17 @@ function leerFrase(x: unknown): FraseVieja | null {
   if (!esObjeto(x)) return null
   const t = texto(x.texto).trim()
   if (!t) return null
-  return { texto: t, pagina: entero(x.pagina), nota: texto(x.nota), creada: entero(x.creada) }
+  return { texto: recortar(t, TOPES.fraseTexto), pagina: entero(x.pagina), nota: recortar(texto(x.nota), TOPES.fraseNota), creada: entero(x.creada) }
 }
 
 function leerLibro(x: unknown): LibroViejo {
   if (!esObjeto(x) || !texto(x.titulo).trim()) throw new ExportInvalido()
   return {
-    titulo: texto(x.titulo).trim(), autor: texto(x.autor).trim(),
+    titulo: recortar(texto(x.titulo).trim(), TOPES.titulo), autor: recortar(texto(x.autor).trim(), TOPES.autor),
     estado: ESTADOS.includes(x.estado as Estado) ? (x.estado as Estado) : 'porleer',
-    genero: texto(x.genero), formato: texto(x.formato), paginas: entero(x.paginas), paginaActual: entero(x.paginaActual),
-    inicio: fechaDia(x.inicio), fin: fechaDia(x.fin), motivo: texto(x.motivo), puntaje: Math.min(5, entero(x.puntaje)),
-    notas: texto(x.notas), creado: entero(x.creado), actualizado: entero(x.actualizado),
+    genero: recortar(texto(x.genero), TOPES.genero), formato: recortar(texto(x.formato), TOPES.formato), paginas: entero(x.paginas), paginaActual: entero(x.paginaActual),
+    inicio: fechaDia(x.inicio), fin: fechaDia(x.fin), motivo: recortar(texto(x.motivo), TOPES.motivo), puntaje: Math.min(5, entero(x.puntaje)),
+    notas: recortar(texto(x.notas), TOPES.notas), creado: entero(x.creado), actualizado: entero(x.actualizado),
     frases: (Array.isArray(x.frases) ? x.frases : []).map(leerFrase).filter((f) => f !== null),
   }
 }
