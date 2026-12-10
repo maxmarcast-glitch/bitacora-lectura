@@ -1,0 +1,114 @@
+import { useState, type FormEvent } from 'react'
+import Modal from '../componentes/Modal'
+import { hoy } from '../lib/bitacora'
+import { agregarEjemplar, crearLibroManual, YaEnBiblioteca } from '../lib/datos'
+import type { Ejemplar, Estado } from '../lib/tipos'
+
+const GENEROS = ['Novela', 'Cuento', 'Ensayo', 'Filosofía', 'Fantasía', 'Ciencia ficción', 'Poesía', 'Historia', 'Manga', 'Técnico']
+const entero = (s: string) => { const v = parseInt(s, 10); return Number.isFinite(v) && v > 0 ? v : 0 }
+
+interface Props {
+  estadoInicial: Estado
+  generos: string[]
+  onCancelar: () => void
+  onAgregado: (e: Ejemplar) => void
+  onYaEstaba: (ejemplarId: string) => void
+}
+
+// Alta manual (título, autor, estado, formato, género, páginas, fechas, motivo).
+export default function FormLibro({ estadoInicial, generos, onCancelar, onAgregado, onYaEstaba }: Props) {
+  const [titulo, setTitulo] = useState('')
+  const [autor, setAutor] = useState('')
+  const [estado, setEstado] = useState<Estado>(estadoInicial)
+  const [formato, setFormato] = useState('')
+  const [genero, setGenero] = useState('')
+  const [paginas, setPaginas] = useState('')
+  const [actual, setActual] = useState('')
+  const [inicio, setInicio] = useState('')
+  const [fin, setFin] = useState('')
+  const [motivo, setMotivo] = useState('')
+  const [errTitulo, setErrTitulo] = useState(false)
+  const [errActual, setErrActual] = useState(false)
+  const [errGeneral, setErrGeneral] = useState('')
+  const [guardando, setGuardando] = useState(false)
+
+  const verActual = estado === 'leyendo' || estado === 'abandonado'
+
+  async function enviar(ev: FormEvent) {
+    ev.preventDefault()
+    setErrGeneral('')
+    const t = titulo.trim()
+    setErrTitulo(!t)
+    if (!t) return
+    const total = entero(paginas)
+    let pagActual = verActual ? entero(actual) : 0
+    const pasa = total > 0 && pagActual > total
+    setErrActual(pasa)
+    if (pasa) return
+    let ini = estado === 'porleer' ? '' : inicio
+    let fi = estado === 'leido' ? fin : ''
+    if (estado === 'leyendo' && !ini) ini = hoy()
+    if (estado === 'leido') { if (!fi) fi = hoy(); pagActual = total }
+    setGuardando(true)
+    try {
+      const libro = await crearLibroManual({ titulo: t, autor: autor.trim(), paginas: total || null })
+      onAgregado(await agregarEjemplar(libro.id, {
+        estado, formato, genero: genero.trim(), paginas: total, pagina_actual: pagActual,
+        inicio: ini || null, fin: fi || null, motivo: motivo.trim(),
+      }))
+    } catch (e) {
+      if (e instanceof YaEnBiblioteca) onYaEstaba(e.ejemplarId)
+      else setErrGeneral('No se pudo guardar el libro. Probá de nuevo.')
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <Modal titulo="Agregar libro" onCerrar={onCancelar}>
+      <form className="dlg" onSubmit={enviar} noValidate>
+        <h2>Agregar libro</h2>
+        <label>Título
+          <input className="field" maxLength={200} autoComplete="off" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+          {errTitulo && <span className="err">Escribí el título del libro.</span>}
+        </label>
+        <label>Autor o autora <input className="field" maxLength={200} autoComplete="off" value={autor} onChange={(e) => setAutor(e.target.value)} /></label>
+        <div className="row">
+          <label>Estado
+            <select className="field" value={estado} onChange={(e) => setEstado(e.target.value as Estado)}>
+              <option value="porleer">Por leer</option><option value="leyendo">Leyendo</option>
+              <option value="leido">Leído</option><option value="abandonado">Abandonado</option>
+            </select>
+          </label>
+          <label>Formato
+            <select className="field" value={formato} onChange={(e) => setFormato(e.target.value)}>
+              <option value="">Sin indicar</option><option>Papel</option><option>Digital</option><option>Audiolibro</option>
+            </select>
+          </label>
+        </div>
+        <div className="row">
+          <label>Género <input className="field" list="generos" maxLength={60} autoComplete="off" value={genero} onChange={(e) => setGenero(e.target.value)} /></label>
+          <label>Páginas totales <input className="field" type="number" min={0} inputMode="numeric" value={paginas} onChange={(e) => setPaginas(e.target.value)} /></label>
+        </div>
+        <datalist id="generos">{[...new Set([...GENEROS, ...generos])].map((g) => <option key={g} value={g} />)}</datalist>
+        <div className="row">
+          {verActual && (
+            <label>Página actual
+              <input className="field" type="number" min={0} inputMode="numeric" value={actual} onChange={(e) => setActual(e.target.value)} />
+              {errActual && <span className="err">No puede superar el total de páginas.</span>}
+            </label>
+          )}
+          {estado !== 'porleer' && <label>Empecé a leerlo <input className="field" type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>}
+          {estado === 'leido' && <label>Lo terminé <input className="field" type="date" value={fin} onChange={(e) => setFin(e.target.value)} /></label>}
+        </div>
+        <label>¿Por qué querés leerlo? ¿Quién te lo recomendó?
+          <input className="field" maxLength={300} autoComplete="off" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+        </label>
+        {errGeneral && <p className="err" role="alert">{errGeneral}</p>}
+        <div className="actions">
+          <button className="btn text" type="button" onClick={onCancelar}>Cancelar</button>
+          <button className="btn" type="submit" disabled={guardando}>Guardar libro</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

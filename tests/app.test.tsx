@@ -10,7 +10,7 @@ vi.mock('../src/lib/cliente', () => ({
   cliente: { auth: { signOut: (...a: unknown[]) => signOut(...a), signIn: { email: vi.fn(), social: vi.fn() }, signUp: { email: vi.fn() } } },
   useSesion: () => sesion,
 }))
-vi.mock('../src/lib/datos', () => ({ obtenerPerfil: () => obtenerPerfil(), guardarPerfil: vi.fn() }))
+vi.mock('../src/lib/datos', () => ({ obtenerPerfil: () => obtenerPerfil(), guardarPerfil: vi.fn(), listarEjemplares: () => Promise.resolve([]) }))
 
 import App from '../src/App'
 
@@ -38,12 +38,12 @@ describe('App', () => {
     expect(window.location.hash).toBe('#perfil')
   })
 
-  it('con sesión y perfil muestra el inicio y Salir cierra la sesión', async () => {
+  it('con sesión y perfil muestra la biblioteca y Salir cierra la sesión', async () => {
     sesion = { usuario: { id: 'u1', email: 'ana@mail.com' }, cargando: false }
     obtenerPerfil.mockResolvedValue(perfil)
     signOut.mockResolvedValue({})
     render(<App />)
-    expect(await screen.findByText('Hola, Ana')).toBeInTheDocument()
+    expect(await screen.findByText('Tu biblioteca está vacía')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
     await waitFor(() => expect(signOut).toHaveBeenCalled())
   })

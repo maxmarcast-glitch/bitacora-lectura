@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useState } from 'react'
+import Estrellas from '../componentes/Estrellas'
+import Tapa from '../componentes/Tapa'
+import Toast, { type AvisoToast } from '../componentes/Toast'
+import { ESTADOS, filtrar, ordenar, pct, type Filtro, type Orden } from '../lib/bitacora'
+import { borrarEjemplar, listarEjemplares } from '../lib/datos'
+import type { Ejemplar } from '../lib/tipos'
+import DetalleLibro from './DetalleLibro'
+import FormLibro from './FormLibro'
+
+const CHIPS: [Filtro, string][] = [['todos', 'Todos'], ['leyendo', 'Leyendo'], ['porleer', 'Por leer'], ['leido', 'Leídos'], ['abandonado', 'Abandonados']]
+
+export default function Biblioteca() {
+  const [lista, setLista] = useState<Ejemplar[] | null>(null)
+  const [fallo, setFallo] = useState(false)
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [q, setQ] = useState('')
+  const [orden, setOrden] = useState<Orden>('recientes')
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const [agregando, setAgregando] = useState(false)
+  const [aviso, setAviso] = useState<AvisoToast | null>(null)
+
+  const recargar = useCallback(async () => {
+    try { setLista(await listarEjemplares()); setFallo(false) } catch { setFallo(true) }
+  }, [])
+  useEffect(() => { void recargar() }, [recargar])
+
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(null), aviso.accion ? 7000 : 3500)
+    return () => clearTimeout(t)
+  }, [aviso])
+
+  const avisar = (mensaje: string, accion?: string, alAccionar?: () => void) => setAviso({ mensaje, accion, alAccionar })
+  const reemplazar = (nuevo: Ejemplar) => setLista((l) => (l ? l.map((x) => (x.id === nuevo.id ? nuevo : x)) : l))
+
+  async function eliminar(e: Ejemplar) {
+    try {
+      const restaurar = await borrarEjemplar(e.id)
+      setAbierto(null)
+      setLista((l) => (l ? l.filter((x) => x.id !== e.id) : l))
+      avisar(`Se eliminó «${e.libro.titulo}» con sus frases.`, 'Deshacer', async () => {
+        try { await restaurar(); await recargar() } catch { avisar('No se pudo deshacer. Probá de nuevo.') }
+      })
+    } catch {
+      avisar('No se pudo eliminar el libro. Probá de nuevo.')
+    }
+  }
+
+  const seleccionado = lista?.find((x) => x.id === abierto) ?? null
+  const cuenta = (f: Filtro) => (f === 'todos' ? lista?.length ?? 0 : lista?.filter((x) => x.estado === f).length ?? 0)
+  const visibles = lista ? ordenar(filtrar(lista, filtro, q), orden) : []
+
+  let cuerpo
+  if (fallo && !lista) cuerpo = <div className="empty"><p role="alert">No pudimos cargar tu biblioteca. Recargá la página.</p></div>
+  else if (!lista) cuerpo = <div className="empty"><p role="status">Cargando tu biblioteca…</p></div>
+  else if (!lista.length) cuerpo = (
+    <div className="empty">
+      <h2>Tu biblioteca está vacía</h2>
+      <p>Sumá el libro que estás leyendo o alguno que tengas pendiente. Después vas a poder registrar tu avance, puntuarlo y guardar sus frases.</p>
+      <button className="btn" type="button" onClick={() => setAgregando(true)}>Agregar mi primer libro</button>
+    </div>
+  )
+  else if (!visibles.length) cuerpo = (
+    <div className="empty">
+      <h2>Ningún libro coincide</h2>
+      <p>Probá con otra búsqueda o cambiá el filtro de estado.</p>
+      <button className="btn tonal" type="button" onClick={() => { setFiltro('todos'); setQ('') }}>Ver todos los libros</button>
+    </div>
+  )
+  else cuerpo = (
+    <div className="list">
+      {visibles.map((e) => {
+        const enCurso = e.estado === 'leyendo' && e.paginas > 0
+        return (
+          <button key={e.id} className="book" type="button" onClick={() => setAbierto(e.id)}>
+            <Tapa ejemplar={e} />
+            <span className="book-body">
+              <span className="book-title">{e.libro.titulo}</span>
+              <span className="book-author">{e.libro.autor || 'Autor sin indicar'}</span>
+              {enCurso && <span className="bar" aria-hidden="true"><i style={{ width: `${pct(e)}%` }} /></span>}
+              <span className="meta">
+                <span className={`pill ${e.estado}`}>{ESTADOS[e.estado]}</span>
+                {enCurso && <span>pág. {e.pagina_actual} de {e.paginas} · {pct(e)}%</span>}
+                {e.estado === 'leido' && <Estrellas valor={e.puntaje} />}
+              </span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  return (
+    <section>
+      <div className="toolbar">
+        <input className="field search" type="search" placeholder="Buscar por título, autor o género" aria-label="Buscar libros" value={q} onChange={(ev) => setQ(ev.target.value)} />
+        <select className="field" aria-label="Ordenar" value={orden} onChange={(ev) => setOrden(ev.target.value as Orden)}>
+          <option value="recientes">Últimos cambios</option>
+          <option value="titulo">Título (A a Z)</option>
+          <option value="autor">Autor (A a Z)</option>
+          <option value="puntaje">Mejor puntuados</option>
+        </select>
+        <button className="btn" type="button" onClick={() => setAgregando(true)}>+ Agregar libro</button>
+      </div>
+      <div className="chips" role="group" aria-label="Filtrar por estado">
+        {CHIPS.map(([k, t]) => (
+          <button key={k} className="chip" type="button" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <b>{cuenta(k)}</b></button>
+        ))}
+      </div>
+      {cuerpo}
+
+      {seleccionado && (
+        <DetalleLibro key={seleccionado.id} ejemplar={seleccionado} onCambio={reemplazar} onCerrar={() => setAbierto(null)}
+          onEliminar={() => void eliminar(seleccionado)} avisar={(m) => avisar(m)} />
+      )}
+      {agregando && (
+        <FormLibro
+          estadoInicial={filtro === 'todos' ? 'porleer' : filtro}
+          generos={[...new Set((lista ?? []).map((x) => x.genero).filter(Boolean))]}
+          onCancelar={() => setAgregando(false)}
+          onAgregado={(nuevo) => {
+            setAgregando(false)
+            setLista((l) => [nuevo, ...(l ?? [])])
+            avisar(`Se agregó «${nuevo.libro.titulo}».`)
+          }}
+          onYaEstaba={(id) => {
+            setAgregando(false)
+            avisar('Ya está en tu biblioteca')
+            void recargar().then(() => setAbierto(id))
+          }}
+        />
+      )}
+      <Toast aviso={aviso} onCerrar={() => setAviso(null)} />
+    </section>
+  )
+}

@@ -1,5 +1,5 @@
 import { cliente } from './cliente'
-import type { Perfil } from './tipos'
+import type { Ejemplar, Libro, Perfil, Visibilidad } from './tipos'
 
 async function idUsuario(): Promise<string> {
   const { data } = await cliente.auth.getSession()
@@ -23,4 +23,123 @@ export async function guardarPerfil(p: Partial<Perfil>): Promise<Perfil> {
   const { data, error } = await consulta.select().single()
   if (error) throw error
   return data as Perfil
+}
+
+// ---------- Ejemplares ----------
+
+export class YaEnBiblioteca extends Error {
+  ejemplarId: string
+  constructor(ejemplarId: string) {
+    super('Ya está en la biblioteca')
+    this.name = 'YaEnBiblioteca'
+    this.ejemplarId = ejemplarId
+  }
+}
+
+const SELECT_EJEMPLAR = '*, libro:libros(*), notas(texto,vis)'
+const COLUMNAS = ['estado', 'formato', 'genero', 'paginas', 'pagina_actual', 'inicio', 'fin', 'motivo', 'puntaje', 'vis', 'vis_manual', 'enlaces'] as const
+
+// La nota vive en su propia tabla; acá se aplana a notas / notas_vis.
+function aEjemplar(fila: Record<string, unknown>): Ejemplar {
+  const { notas, ...resto } = fila
+  const n = (Array.isArray(notas) ? notas[0] : notas) as { texto?: string; vis?: Visibilidad } | null | undefined
+  return { ...resto, notas: n?.texto ?? '', notas_vis: n?.vis ?? 'privado' } as unknown as Ejemplar
+}
+
+async function leerEjemplar(id: string): Promise<Ejemplar> {
+  const { data, error } = await cliente.from('ejemplares').select(SELECT_EJEMPLAR).eq('id', id).single()
+  if (error) throw error
+  return aEjemplar(data as Record<string, unknown>)
+}
+
+export async function listarEjemplares(): Promise<Ejemplar[]> {
+  const id = await idUsuario()
+  const { data, error } = await cliente.from('ejemplares').select(SELECT_EJEMPLAR).eq('usuario_id', id).order('actualizado', { ascending: false })
+  if (error) throw error
+  return (data as Record<string, unknown>[]).map(aEjemplar)
+}
+
+export async function crearLibroManual(d: { titulo: string; autor: string; paginas?: number | null; tapa_url?: string | null }): Promise<Libro> {
+  const { data, error } = await cliente.from('libros')
+    .insert({ fuente: 'manual', titulo: d.titulo, autor: d.autor, paginas: d.paginas ?? null, tapa_url: d.tapa_url ?? null })
+    .select().single()
+  if (error) throw error
+  return data as Libro
+}
+
+async function guardarNota(ejemplarId: string, cambios: Partial<Ejemplar>) {
+  const fila: Record<string, unknown> = { ejemplar_id: ejemplarId }
+  if (cambios.notas !== undefined) fila.texto = cambios.notas
+  if (cambios.notas_vis !== undefined) fila.vis = cambios.notas_vis
+  if (Object.keys(fila).length === 1) return
+  const { error } = await cliente.from('notas').upsert(fila, { onConflict: 'ejemplar_id' })
+  if (error) throw error
+}
+
+function soloColumnas(cambios: Partial<Ejemplar>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const k of COLUMNAS) if (cambios[k] !== undefined) out[k] = cambios[k]
+  return out
+}
+
+export async function agregarEjemplar(libroId: string, datos: Partial<Ejemplar>): Promise<Ejemplar> {
+  const fila: Record<string, unknown> = { ...soloColumnas(datos), libro_id: libroId }
+  // Sin vis_manual el trigger pisa la vis explícita con la del perfil.
+  if (datos.vis !== undefined) fila.vis_manual = true
+  const { data, error } = await cliente.from('ejemplares').insert(fila).select('id').single()
+  if (error) {
+    if ((error as { code?: string }).code === '23505') {
+      const usuario = await idUsuario()
+      const { data: previo } = await cliente.from('ejemplares').select('id').eq('libro_id', libroId).eq('usuario_id', usuario).maybeSingle()
+      if (previo) throw new YaEnBiblioteca((previo as { id: string }).id)
+    }
+    throw error
+  }
+  const id = (data as { id: string }).id
+  await guardarNota(id, datos)
+  return leerEjemplar(id)
+}
+
+// notas y notas_vis van a la tabla notas; el resto, a ejemplares.
+export async function actualizarEjemplar(id: string, cambios: Partial<Ejemplar>): Promise<Ejemplar> {
+  const columnas = soloColumnas(cambios)
+  if (Object.keys(columnas).length) {
+    const { error } = await cliente.from('ejemplares').update(columnas).eq('id', id)
+    if (error) throw error
+  }
+  await guardarNota(id, cambios)
+  return leerEjemplar(id)
+}
+
+// Borra el ejemplar (las frases y la nota caen en cascada) y devuelve una función
+// que lo vuelve a crear con el mismo id, sus frases y su nota (para "Deshacer").
+export async function borrarEjemplar(id: string): Promise<() => Promise<void>> {
+  const { data: fila, error: e1 } = await cliente.from('ejemplares').select('*').eq('id', id).single()
+  if (e1) throw e1
+  const { data: frases, error: e2 } = await cliente.from('frases').select('*').eq('ejemplar_id', id)
+  if (e2) throw e2
+  const { data: nota, error: e3 } = await cliente.from('notas').select('*').eq('ejemplar_id', id).maybeSingle()
+  if (e3) throw e3
+  const { error } = await cliente.from('ejemplares').delete().eq('id', id)
+  if (error) throw error
+
+  const e = fila as Record<string, unknown>
+  const listaFrases = (frases ?? []) as Record<string, unknown>[]
+  const n = nota as { texto: string; vis: Visibilidad } | null
+  return async () => {
+    const { error: ei } = await cliente.from('ejemplares').insert({
+      id, libro_id: e.libro_id, ...soloColumnas(e as Partial<Ejemplar>), vis_manual: true, creado: e.creado,
+    })
+    if (ei) throw ei
+    if (listaFrases.length) {
+      const { error: ef } = await cliente.from('frases').insert(listaFrases.map((f) => ({
+        id: f.id, ejemplar_id: id, texto: f.texto, pagina: f.pagina, nota: f.nota, enlace: f.enlace, vis: f.vis, creada: f.creada,
+      })))
+      if (ef) throw ef
+    }
+    if (n) {
+      const { error: en } = await cliente.from('notas').upsert({ ejemplar_id: id, texto: n.texto, vis: n.vis }, { onConflict: 'ejemplar_id' })
+      if (en) throw en
+    }
+  }
 }
