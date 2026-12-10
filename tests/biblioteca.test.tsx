@@ -14,6 +14,7 @@ const d = vi.hoisted(() => {
     actualizarEjemplar: vi.fn(),
     borrarEjemplar: vi.fn(),
     crearLibroManual: vi.fn(),
+    actualizarLibroManual: vi.fn(),
   }
 })
 vi.mock('../src/lib/datos', () => d)
@@ -178,6 +179,93 @@ describe('Biblioteca: detalle', () => {
     await u.click(screen.getByRole('button', { name: 'Deshacer' }))
     expect(restaurar).toHaveBeenCalled()
     expect(await screen.findByText('Dune')).toBeInTheDocument()
+  })
+
+  it('si Deshacer falla vuelve a ofrecerlo y recarga la lista', async () => {
+    const restaurar = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(undefined)
+    d.borrarEjemplar.mockResolvedValue(restaurar)
+    const u = await abrir([dune], 'Dune')
+    await u.click(screen.getByRole('button', { name: 'Eliminar libro' }))
+    await u.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    expect(await screen.findByText('No se pudo deshacer. Probá de nuevo.')).toBeInTheDocument()
+    await waitFor(() => expect(d.listarEjemplares).toHaveBeenCalledTimes(2))
+    await u.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(restaurar).toHaveBeenCalledTimes(2)
+  })
+
+  it('si el libro ya fue agregado de nuevo, Deshacer avisa claramente', async () => {
+    d.borrarEjemplar.mockResolvedValue(vi.fn().mockRejectedValue(new d.YaEnBiblioteca('1')))
+    const u = await abrir([dune], 'Dune')
+    await u.click(screen.getByRole('button', { name: 'Eliminar libro' }))
+    await u.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    expect(await screen.findByText('Ese libro ya está otra vez en tu biblioteca; no se pudo deshacer.')).toBeInTheDocument()
+    await waitFor(() => expect(d.listarEjemplares).toHaveBeenCalledTimes(2))
+  })
+
+  it('los avisos se muestran dentro del detalle abierto; los errores como alert', async () => {
+    const u = await abrir([dune], 'Dune')
+    d.actualizarEjemplar.mockRejectedValueOnce(new Error('x'))
+    await u.click(screen.getByRole('button', { name: 'Guardar notas' }))
+    const alerta = await screen.findByRole('alert')
+    expect(screen.getByRole('dialog', { name: 'Dune' })).toContainElement(alerta)
+  })
+})
+
+describe('Biblioteca: editar datos', () => {
+  const propio = ej('5', 'Mío', { estado: 'leyendo', paginas: 100, pagina_actual: 10 })
+  const ajeno = ej('6', 'De Google', { estado: 'porleer' })
+  ajeno.libro.fuente = 'google'
+  ajeno.libro.fuente_id = 'g1'
+  ajeno.libro.creado_por = 'otro'
+
+  it('guarda los campos del ejemplar y el título de un libro manual propio', async () => {
+    d.actualizarLibroManual.mockResolvedValue(propio.libro)
+    d.actualizarEjemplar.mockImplementation(async (_id: string, c: Partial<Ejemplar>) => ({ ...propio, ...c }))
+    const u = await abrir([propio], 'Mío')
+    await u.click(screen.getByRole('button', { name: 'Editar datos' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Editar libro' })
+    const t = within(dlg).getByLabelText('Título')
+    expect(t).not.toHaveAttribute('readonly')
+    await u.clear(t)
+    await u.type(t, 'Mío 2')
+    await u.type(within(dlg).getByLabelText('Género'), 'Novela')
+    await u.click(within(dlg).getByRole('button', { name: 'Guardar cambios' }))
+    expect(d.actualizarLibroManual).toHaveBeenCalledWith('l5', { titulo: 'Mío 2', autor: 'Autora', paginas: 100 })
+    expect(d.actualizarEjemplar).toHaveBeenCalledWith('5', expect.objectContaining({ estado: 'leyendo', genero: 'Novela', paginas: 100, pagina_actual: 10 }))
+    expect(await screen.findByText('Se guardaron los cambios.')).toBeInTheDocument()
+  })
+
+  it('título y autor son de solo lectura en un libro de Google y no se actualiza el libro', async () => {
+    d.actualizarEjemplar.mockImplementation(async (_id: string, c: Partial<Ejemplar>) => ({ ...ajeno, ...c }))
+    const u = await abrir([ajeno], 'De Google')
+    await u.click(screen.getByRole('button', { name: 'Editar datos' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Editar libro' })
+    expect(within(dlg).getByLabelText('Título')).toHaveAttribute('readonly')
+    expect(within(dlg).getByLabelText('Autor o autora')).toHaveAttribute('readonly')
+    await u.click(within(dlg).getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(d.actualizarEjemplar).toHaveBeenCalled())
+    expect(d.actualizarLibroManual).not.toHaveBeenCalled()
+  })
+
+  it('leído completa fin con hoy y la página con el total', async () => {
+    d.actualizarLibroManual.mockResolvedValue(propio.libro)
+    d.actualizarEjemplar.mockImplementation(async (_id: string, c: Partial<Ejemplar>) => ({ ...propio, ...c }))
+    const u = await abrir([propio], 'Mío')
+    await u.click(screen.getByRole('button', { name: 'Editar datos' }))
+    await u.selectOptions(await screen.findByLabelText('Estado'), 'leido')
+    await u.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(d.actualizarEjemplar).toHaveBeenCalledWith('5', expect.objectContaining({ estado: 'leido', fin: hoy(), pagina_actual: 100 }))
+  })
+
+  it('la página actual no puede superar el total', async () => {
+    const u = await abrir([propio], 'Mío')
+    await u.click(screen.getByRole('button', { name: 'Editar datos' }))
+    const actual = await screen.findByLabelText('Página actual')
+    await u.clear(actual)
+    await u.type(actual, '150')
+    await u.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('No puede superar el total de páginas.')).toBeInTheDocument()
+    expect(d.actualizarEjemplar).not.toHaveBeenCalled()
   })
 })
 

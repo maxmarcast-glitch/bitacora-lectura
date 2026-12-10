@@ -3,7 +3,7 @@ import Estrellas from '../componentes/Estrellas'
 import Tapa from '../componentes/Tapa'
 import Toast, { type AvisoToast } from '../componentes/Toast'
 import { ESTADOS, filtrar, ordenar, pct, type Filtro, type Orden } from '../lib/bitacora'
-import { borrarEjemplar, listarEjemplares } from '../lib/datos'
+import { borrarEjemplar, listarEjemplares, YaEnBiblioteca } from '../lib/datos'
 import type { Ejemplar } from '../lib/tipos'
 import DetalleLibro from './DetalleLibro'
 import FormLibro from './FormLibro'
@@ -18,6 +18,7 @@ export default function Biblioteca() {
   const [orden, setOrden] = useState<Orden>('recientes')
   const [abierto, setAbierto] = useState<string | null>(null)
   const [agregando, setAgregando] = useState(false)
+  const [editando, setEditando] = useState<string | null>(null)
   const [aviso, setAviso] = useState<AvisoToast | null>(null)
 
   const recargar = useCallback(async () => {
@@ -31,23 +32,36 @@ export default function Biblioteca() {
     return () => clearTimeout(t)
   }, [aviso])
 
-  const avisar = (mensaje: string, accion?: string, alAccionar?: () => void) => setAviso({ mensaje, accion, alAccionar })
+  const avisar = (mensaje: string, error = false, accion?: string, alAccionar?: () => void) => setAviso({ mensaje, error, accion, alAccionar })
   const reemplazar = (nuevo: Ejemplar) => setLista((l) => (l ? l.map((x) => (x.id === nuevo.id ? nuevo : x)) : l))
+
+  // Deshacer: si falla, el ejemplar no queda a medias (lo garantiza datos.ts) y se vuelve a ofrecer.
+  function ofrecerDeshacer(mensaje: string, restaurar: () => Promise<void>) {
+    avisar(mensaje, false, 'Deshacer', async () => {
+      try {
+        await restaurar()
+      } catch (err) {
+        if (err instanceof YaEnBiblioteca) avisar('Ese libro ya está otra vez en tu biblioteca; no se pudo deshacer.', true)
+        else ofrecerDeshacer('No se pudo deshacer. Probá de nuevo.', restaurar)
+      } finally {
+        await recargar()
+      }
+    })
+  }
 
   async function eliminar(e: Ejemplar) {
     try {
       const restaurar = await borrarEjemplar(e.id)
       setAbierto(null)
       setLista((l) => (l ? l.filter((x) => x.id !== e.id) : l))
-      avisar(`Se eliminó «${e.libro.titulo}» con sus frases.`, 'Deshacer', async () => {
-        try { await restaurar(); await recargar() } catch { avisar('No se pudo deshacer. Probá de nuevo.') }
-      })
+      ofrecerDeshacer(`Se eliminó «${e.libro.titulo}» con sus frases.`, restaurar)
     } catch {
-      avisar('No se pudo eliminar el libro. Probá de nuevo.')
+      avisar('No se pudo eliminar el libro. Probá de nuevo.', true)
     }
   }
 
   const seleccionado = lista?.find((x) => x.id === abierto) ?? null
+  const enEdicion = lista?.find((x) => x.id === editando) ?? null
   const cuenta = (f: Filtro) => (f === 'todos' ? lista?.length ?? 0 : lista?.filter((x) => x.estado === f).length ?? 0)
   const visibles = lista ? ordenar(filtrar(lista, filtro, q), orden) : []
 
@@ -112,14 +126,14 @@ export default function Biblioteca() {
 
       {seleccionado && (
         <DetalleLibro key={seleccionado.id} ejemplar={seleccionado} onCambio={reemplazar} onCerrar={() => setAbierto(null)}
-          onEliminar={() => void eliminar(seleccionado)} avisar={(m) => avisar(m)} />
+          onEliminar={() => void eliminar(seleccionado)} onEditar={() => { setEditando(seleccionado.id); setAbierto(null) }} avisar={(m, error) => avisar(m, error)} />
       )}
       {agregando && (
         <FormLibro
           estadoInicial={filtro === 'todos' ? 'porleer' : filtro}
           generos={[...new Set((lista ?? []).map((x) => x.genero).filter(Boolean))]}
           onCancelar={() => setAgregando(false)}
-          onAgregado={(nuevo) => {
+          onGuardado={(nuevo) => {
             setAgregando(false)
             setLista((l) => [nuevo, ...(l ?? [])])
             avisar(`Se agregó «${nuevo.libro.titulo}».`)
@@ -129,6 +143,15 @@ export default function Biblioteca() {
             avisar('Ya está en tu biblioteca')
             void recargar().then(() => setAbierto(id))
           }}
+        />
+      )}
+      {enEdicion && (
+        <FormLibro
+          estadoInicial={enEdicion.estado}
+          generos={[...new Set((lista ?? []).map((x) => x.genero).filter(Boolean))]}
+          ejemplar={enEdicion}
+          onCancelar={() => { setEditando(null); setAbierto(enEdicion.id) }}
+          onGuardado={(e) => { reemplazar(e); setEditando(null); setAbierto(e.id); avisar('Se guardaron los cambios.') }}
         />
       )}
       <Toast aviso={aviso} onCerrar={() => setAviso(null)} />

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import Modal from '../componentes/Modal'
 import { hoy } from '../lib/bitacora'
-import { agregarEjemplar, crearLibroManual, YaEnBiblioteca } from '../lib/datos'
+import { actualizarEjemplar, actualizarLibroManual, agregarEjemplar, crearLibroManual, YaEnBiblioteca } from '../lib/datos'
 import type { Ejemplar, Estado } from '../lib/tipos'
 
 const GENEROS = ['Novela', 'Cuento', 'Ensayo', 'Filosofía', 'Fantasía', 'Ciencia ficción', 'Poesía', 'Historia', 'Manga', 'Técnico']
@@ -10,23 +10,28 @@ const entero = (s: string) => { const v = parseInt(s, 10); return Number.isFinit
 interface Props {
   estadoInicial: Estado
   generos: string[]
+  /** Si viene, el formulario edita ese ejemplar en vez de agregar uno. */
+  ejemplar?: Ejemplar
   onCancelar: () => void
-  onAgregado: (e: Ejemplar) => void
-  onYaEstaba: (ejemplarId: string) => void
+  onGuardado: (e: Ejemplar) => void
+  onYaEstaba?: (ejemplarId: string) => void
 }
 
-// Alta manual (título, autor, estado, formato, género, páginas, fechas, motivo).
-export default function FormLibro({ estadoInicial, generos, onCancelar, onAgregado, onYaEstaba }: Props) {
-  const [titulo, setTitulo] = useState('')
-  const [autor, setAutor] = useState('')
-  const [estado, setEstado] = useState<Estado>(estadoInicial)
-  const [formato, setFormato] = useState('')
-  const [genero, setGenero] = useState('')
-  const [paginas, setPaginas] = useState('')
-  const [actual, setActual] = useState('')
-  const [inicio, setInicio] = useState('')
-  const [fin, setFin] = useState('')
-  const [motivo, setMotivo] = useState('')
+// Alta manual o edición (título, autor, estado, formato, género, páginas, fechas, motivo).
+// Título y autor solo se editan si el libro es manual y lo creó este usuario.
+export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar, onGuardado, onYaEstaba }: Props) {
+  const libroActual = ejemplar?.libro
+  const libroEditable = !ejemplar || (libroActual!.fuente === 'manual' && libroActual!.creado_por === ejemplar.usuario_id)
+  const [titulo, setTitulo] = useState(libroActual?.titulo ?? '')
+  const [autor, setAutor] = useState(libroActual?.autor ?? '')
+  const [estado, setEstado] = useState<Estado>(ejemplar?.estado ?? estadoInicial)
+  const [formato, setFormato] = useState(ejemplar?.formato ?? '')
+  const [genero, setGenero] = useState(ejemplar?.genero ?? '')
+  const [paginas, setPaginas] = useState(ejemplar?.paginas ? String(ejemplar.paginas) : '')
+  const [actual, setActual] = useState(ejemplar?.pagina_actual ? String(ejemplar.pagina_actual) : '')
+  const [inicio, setInicio] = useState(ejemplar?.inicio ?? '')
+  const [fin, setFin] = useState(ejemplar?.fin ?? '')
+  const [motivo, setMotivo] = useState(ejemplar?.motivo ?? '')
   const [errTitulo, setErrTitulo] = useState(false)
   const [errActual, setErrActual] = useState(false)
   const [errGeneral, setErrGeneral] = useState('')
@@ -50,28 +55,34 @@ export default function FormLibro({ estadoInicial, generos, onCancelar, onAgrega
     if (estado === 'leyendo' && !ini) ini = hoy()
     if (estado === 'leido') { if (!fi) fi = hoy(); pagActual = total }
     setGuardando(true)
+    const campos = {
+      estado, formato, genero: genero.trim(), paginas: total, pagina_actual: pagActual,
+      inicio: ini || null, fin: fi || null, motivo: motivo.trim(),
+    }
     try {
-      const libro = await crearLibroManual({ titulo: t, autor: autor.trim(), paginas: total || null })
-      onAgregado(await agregarEjemplar(libro.id, {
-        estado, formato, genero: genero.trim(), paginas: total, pagina_actual: pagActual,
-        inicio: ini || null, fin: fi || null, motivo: motivo.trim(),
-      }))
+      if (ejemplar) {
+        if (libroEditable) await actualizarLibroManual(ejemplar.libro_id, { titulo: t, autor: autor.trim(), paginas: total || null })
+        onGuardado(await actualizarEjemplar(ejemplar.id, campos))
+      } else {
+        const libro = await crearLibroManual({ titulo: t, autor: autor.trim(), paginas: total || null })
+        onGuardado(await agregarEjemplar(libro.id, campos))
+      }
     } catch (e) {
-      if (e instanceof YaEnBiblioteca) onYaEstaba(e.ejemplarId)
-      else setErrGeneral('No se pudo guardar el libro. Probá de nuevo.')
+      if (e instanceof YaEnBiblioteca && onYaEstaba) onYaEstaba(e.ejemplarId)
+      else setErrGeneral(ejemplar ? 'No se pudo guardar el cambio. Probá de nuevo.' : 'No se pudo guardar el libro. Probá de nuevo.')
       setGuardando(false)
     }
   }
 
   return (
-    <Modal titulo="Agregar libro" onCerrar={onCancelar}>
+    <Modal titulo={ejemplar ? 'Editar libro' : 'Agregar libro'} onCerrar={onCancelar}>
       <form className="dlg" onSubmit={enviar} noValidate>
-        <h2>Agregar libro</h2>
+        <h2>{ejemplar ? 'Editar libro' : 'Agregar libro'}</h2>
         <label>Título
-          <input className="field" maxLength={200} autoComplete="off" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+          <input className="field" maxLength={200} autoComplete="off" readOnly={!libroEditable} value={titulo} onChange={(e) => setTitulo(e.target.value)} />
           {errTitulo && <span className="err">Escribí el título del libro.</span>}
         </label>
-        <label>Autor o autora <input className="field" maxLength={200} autoComplete="off" value={autor} onChange={(e) => setAutor(e.target.value)} /></label>
+        <label>Autor o autora <input className="field" maxLength={200} autoComplete="off" readOnly={!libroEditable} value={autor} onChange={(e) => setAutor(e.target.value)} /></label>
         <div className="row">
           <label>Estado
             <select className="field" value={estado} onChange={(e) => setEstado(e.target.value as Estado)}>
@@ -106,7 +117,7 @@ export default function FormLibro({ estadoInicial, generos, onCancelar, onAgrega
         {errGeneral && <p className="err" role="alert">{errGeneral}</p>}
         <div className="actions">
           <button className="btn text" type="button" onClick={onCancelar}>Cancelar</button>
-          <button className="btn" type="submit" disabled={guardando}>Guardar libro</button>
+          <button className="btn" type="submit" disabled={guardando}>{ejemplar ? 'Guardar cambios' : 'Guardar libro'}</button>
         </div>
       </form>
     </Modal>

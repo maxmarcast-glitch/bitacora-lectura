@@ -28,7 +28,7 @@ vi.mock('../src/lib/cliente', () => ({
   },
 }))
 
-import { listarEjemplares, agregarEjemplar, actualizarEjemplar, borrarEjemplar, crearLibroManual, YaEnBiblioteca } from '../src/lib/datos'
+import { listarEjemplares, agregarEjemplar, actualizarEjemplar, borrarEjemplar, crearLibroManual, actualizarLibroManual, YaEnBiblioteca } from '../src/lib/datos'
 
 const libro = { id: 'l1', titulo: 'Dune' }
 const fila = { id: 'e1', libro_id: 'l1', libro, estado: 'porleer', notas: null }
@@ -96,7 +96,7 @@ describe('datos de ejemplares', () => {
   })
 
   it('borrarEjemplar borra y devuelve una función que re-inserta ejemplar, frases y nota', async () => {
-    const e = { id: 'e1', usuario_id: 'u1', libro_id: 'l1', estado: 'leido', vis: 'todos', puntaje: 3, creado: 'c', actualizado: 'a' }
+    const e = { id: 'e1', usuario_id: 'u1', libro_id: 'l1', estado: 'leido', vis: 'todos', vis_manual: true, puntaje: 3, creado: 'c', actualizado: 'a' }
     const frases = [{ id: 'f1', ejemplar_id: 'e1', texto: 'una', pagina: 3, nota: '', enlace: null, vis: 'amigos', creada: 'x' }]
     const nota = { ejemplar_id: 'e1', texto: 'mi nota', vis: 'privado' }
     responder = (c) => {
@@ -119,5 +119,40 @@ describe('datos de ejemplares', () => {
     await restaurar()
     expect(hechas('frases', 'insert')).toHaveLength(0)
     expect(hechas('notas', 'upsert')).toHaveLength(0)
+  })
+  it('restaurar conserva vis_manual false para que siga el estado', async () => {
+    responder = (c) => (c.op === 'select' ? { data: c.tabla === 'ejemplares' ? { id: 'e1', libro_id: 'l1', vis: 'amigos', vis_manual: false } : c.tabla === 'frases' ? [] : null } : { data: null })
+    const restaurar = await borrarEjemplar('e1')
+    await restaurar()
+    expect(hechas('ejemplares', 'insert')[0].args[0]).toMatchObject({ vis_manual: false })
+  })
+
+  it('si fallan las frases al restaurar, quita el ejemplar re-creado y rechaza', async () => {
+    responder = (c) => {
+      if (c.op === 'select') return { data: c.tabla === 'ejemplares' ? { id: 'e1', libro_id: 'l1', vis: 'privado', vis_manual: false } : c.tabla === 'frases' ? [{ id: 'f1', texto: 'x' }] : null }
+      if (c.tabla === 'frases' && c.op === 'insert') return { error: new Error('frases') }
+      return { data: null }
+    }
+    const restaurar = await borrarEjemplar('e1')
+    await expect(restaurar()).rejects.toThrow('frases')
+    expect(hechas('ejemplares', 'delete')).toHaveLength(2) // el original y el restaurado a medias
+  })
+
+  it('si el libro ya fue agregado de nuevo, restaurar lanza YaEnBiblioteca sin tocar frases', async () => {
+    responder = (c) => {
+      if (c.op === 'select') return { data: c.tabla === 'ejemplares' ? { id: 'e1', libro_id: 'l1', vis: 'privado' } : c.tabla === 'frases' ? [{ id: 'f1', texto: 'x' }] : null }
+      if (c.tabla === 'ejemplares' && c.op === 'insert') return { error: { code: '23505' } }
+      return { data: null }
+    }
+    const restaurar = await borrarEjemplar('e1')
+    await expect(restaurar()).rejects.toBeInstanceOf(YaEnBiblioteca)
+    expect(hechas('frases', 'insert')).toHaveLength(0)
+  })
+
+  it('actualizarLibroManual actualiza el libro', async () => {
+    responder = () => ({ data: libro })
+    await actualizarLibroManual('l1', { titulo: 'Nuevo', autor: 'A' })
+    expect(hechas('libros', 'update')[0].args[0]).toEqual({ titulo: 'Nuevo', autor: 'A', paginas: null })
+    expect(hechas('libros', 'update')[0].filtros).toContainEqual(['eq', ['id', 'l1']])
   })
 })

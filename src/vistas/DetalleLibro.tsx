@@ -12,10 +12,11 @@ interface Props {
   onCambio: (e: Ejemplar) => void
   onCerrar: () => void
   onEliminar: () => void
-  avisar: (mensaje: string) => void
+  onEditar: () => void
+  avisar: (mensaje: string, error?: boolean) => void
 }
 
-export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onEliminar, avisar }: Props) {
+export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onEliminar, onEditar, avisar }: Props) {
   const [notas, setNotas] = useState(e.notas)
   const [pagina, setPagina] = useState(e.pagina_actual ? String(e.pagina_actual) : '')
   const { libro } = e
@@ -27,7 +28,7 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
       if (mensajeOk) avisar(mensajeOk)
       return true
     } catch {
-      avisar('No se pudo guardar el cambio. Probá de nuevo.')
+      avisar('No se pudo guardar el cambio. Probá de nuevo.', true)
       return false
     }
   }
@@ -99,6 +100,7 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
         <div className="actions">
           <button className="btn danger" type="button" onClick={onEliminar}>Eliminar libro</button>
           <span className="spacer" />
+          <button className="btn text" type="button" onClick={onEditar}>Editar datos</button>
           <button className="btn" type="button" onClick={onCerrar}>Listo</button>
         </div>
       </div>

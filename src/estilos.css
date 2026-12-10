@@ -140,4 +140,3 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 @media (prefers-reduced-motion:no-preference){ .bar i,.months i{transition:all .3s ease} }
 .tapa{flex:none;width:52px;height:74px;border-radius:4px 8px 8px 4px;object-fit:cover;background:var(--surface-2)}
 .tapa.big{width:68px;height:96px}
-.toast[popover]{top:auto;right:auto;margin:0;border:0;width:max-content;height:auto;overflow:visible}

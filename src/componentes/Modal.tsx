@@ -14,6 +14,7 @@ export default function Modal({ titulo, onCerrar, children }: Props) {
   return (
     <dialog ref={ref} aria-label={titulo} onClose={onCerrar} onCancel={(e) => { e.preventDefault(); onCerrar() }}>
       {children}
+      <div aria-live="polite" data-toast-region />
     </dialog>
   )
 }

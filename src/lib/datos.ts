@@ -126,11 +126,7 @@ export async function borrarEjemplar(id: string): Promise<() => Promise<void>> {
   const e = fila as Record<string, unknown>
   const listaFrases = (frases ?? []) as Record<string, unknown>[]
   const n = nota as { texto: string; vis: Visibilidad } | null
-  return async () => {
-    const { error: ei } = await cliente.from('ejemplares').insert({
-      id, libro_id: e.libro_id, ...soloColumnas(e as Partial<Ejemplar>), vis_manual: true, creado: e.creado,
-    })
-    if (ei) throw ei
+  const restaurarHijos = async () => {
     if (listaFrases.length) {
       const { error: ef } = await cliente.from('frases').insert(listaFrases.map((f) => ({
         id: f.id, ejemplar_id: id, texto: f.texto, pagina: f.pagina, nota: f.nota, enlace: f.enlace, vis: f.vis, creada: f.creada,
@@ -142,4 +138,28 @@ export async function borrarEjemplar(id: string): Promise<() => Promise<void>> {
       if (en) throw en
     }
   }
+  return async () => {
+    const { error: ei } = await cliente.from('ejemplares').insert({
+      id, libro_id: e.libro_id, ...soloColumnas(e as Partial<Ejemplar>), creado: e.creado,
+    })
+    // Se conserva vis_manual: con false el trigger recalcula la vis automática (la misma de antes).
+    if (ei) {
+      if ((ei as { code?: string }).code === '23505') throw new YaEnBiblioteca(id)
+      throw ei
+    }
+    try {
+      await restaurarHijos()
+    } catch (err) {
+      // Todo o nada: se quita el ejemplar recién creado para poder reintentar.
+      await cliente.from('ejemplares').delete().eq('id', id)
+      throw err
+    }
+  }
+}
+
+export async function actualizarLibroManual(id: string, d: { titulo: string; autor: string; paginas?: number | null }): Promise<Libro> {
+  const { data, error } = await cliente.from('libros')
+    .update({ titulo: d.titulo, autor: d.autor, paginas: d.paginas ?? null }).eq('id', id).select().single()
+  if (error) throw error
+  return data as Libro
 }
