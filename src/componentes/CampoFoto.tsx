@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { FotoIlegible, subirFoto, type TipoFoto } from '../lib/fotos'
+import { FotoIlegible, FotoPesada, SinLugarParaFotos, subirFoto, type TipoFoto } from '../lib/fotos'
 import Toast, { type AvisoToast } from './Toast'
 
 interface Props {
@@ -35,12 +35,13 @@ export default function CampoFoto({ etiqueta, tipo, url, alt, onSubida, onOcupad
     try {
       onSubida(await subirFoto(f, tipo))
     } catch (e) {
-      const ilegible = e instanceof FotoIlegible
+      const sinTapa = tipo === 'tapa' ? ' o guardalo sin tapa' : ''
       setAviso({
         error: true,
-        mensaje: ilegible
-          ? tipo === 'tapa' ? 'No pudimos leer esa foto. Probá con otra o guardalo sin tapa' : 'No pudimos leer esa foto. Probá con otra'
-          : 'No se pudo subir la foto. Probá de nuevo.',
+        mensaje: e instanceof FotoIlegible ? `No pudimos leer esa foto. Probá con otra${sinTapa}`
+          : e instanceof FotoPesada ? `Esa foto es muy pesada. Probá con otra${sinTapa}`
+            : e instanceof SinLugarParaFotos ? 'Llegaste al máximo de fotos que se pueden guardar.'
+              : 'No se pudo subir la foto. Probá de nuevo.',
       })
     } finally {
       setSubiendo(false)

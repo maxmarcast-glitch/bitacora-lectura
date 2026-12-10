@@ -8,7 +8,9 @@ const d = vi.hoisted(() => ({
 }))
 const f = vi.hoisted(() => {
   class FotoIlegible extends Error {}
-  return { FotoIlegible, subirFoto: vi.fn() }
+  class FotoPesada extends Error {}
+  class SinLugarParaFotos extends Error {}
+  return { FotoIlegible, FotoPesada, SinLugarParaFotos, subirFoto: vi.fn() }
 })
 vi.mock('../src/lib/datos', () => d)
 vi.mock('../src/lib/fotos', () => f)
@@ -69,6 +71,17 @@ describe('FormLibro: foto de la tapa', () => {
     await u.click(guardar)
     await waitFor(() => expect(p.onGuardado).toHaveBeenCalled())
     expect(d.crearLibroManual).toHaveBeenCalledWith(expect.objectContaining({ tapa_url: null }))
+  })
+
+  it('una foto muy pesada o sin lugar para más fotos avisa con su mensaje', async () => {
+    const u = userEvent.setup()
+    await abrirManual(u)
+    f.subirFoto.mockRejectedValueOnce(new f.FotoPesada())
+    await u.upload(screen.getByLabelText('Foto de la tapa'), foto())
+    expect(await screen.findByText('Esa foto es muy pesada. Probá con otra o guardalo sin tapa')).toBeInTheDocument()
+    f.subirFoto.mockRejectedValueOnce(new f.SinLugarParaFotos())
+    await u.upload(screen.getByLabelText('Foto de la tapa'), foto())
+    expect(await screen.findByText('Llegaste al máximo de fotos que se pueden guardar.')).toBeInTheDocument()
   })
 
   it('falla de subida: avisa, conserva lo escrito y deja guardar sin foto', async () => {

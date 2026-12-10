@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { comprimirFoto, FotoIlegible, subirFoto } from '../src/lib/fotos'
+import { comprimirFoto, FotoIlegible, FotoPesada, SinLugarParaFotos, subirFoto } from '../src/lib/fotos'
 
 const getSession = vi.hoisted(() => vi.fn())
 vi.mock('../src/lib/cliente', () => ({ cliente: { auth: { getSession } } }))
@@ -57,6 +57,21 @@ describe('comprimirFoto', () => {
     expect(blob.size).toBe(200_000)
   })
 
+  it('si a 0.4 sigue pesando más de 300 KB achica a 600 y 400 px', async () => {
+    imagen(4000, 3000)
+    const { canvas, llamadas } = simularCanvas([400_000, 400_000, 400_000, 400_000, 100_000])
+    const blob = await comprimirFoto(archivo())
+    expect(llamadas.map((l) => l.calidad)).toEqual([0.8, 0.6, 0.4, 0.4, 0.4])
+    expect([canvas.width, canvas.height]).toEqual([400, 300])
+    expect(blob.size).toBe(100_000)
+  })
+
+  it('si ni a 400 px baja de 300 KB lanza FotoPesada', async () => {
+    imagen(4000, 3000)
+    simularCanvas([400_000])
+    await expect(comprimirFoto(archivo())).rejects.toBeInstanceOf(FotoPesada)
+  })
+
   it('si el motor rechaza la opción con TypeError reintenta una vez sin opciones', async () => {
     const cib = vi.fn().mockRejectedValueOnce(new TypeError('opción')).mockResolvedValueOnce({ width: 100, height: 100, close: vi.fn() })
     vi.stubGlobal('createImageBitmap', cib)
@@ -93,25 +108,29 @@ describe('subirFoto', () => {
     imagen(100, 100); simularCanvas([1000])
   })
 
-  it('pide la URL con el JWT, hace PUT del webp y devuelve la URL pública', async () => {
-    const f = vi.fn()
-      .mockResolvedValueOnce(ok({ urlSubida: 'https://s.test/put', urlPublica: 'https://s.test/pub.webp' }))
-      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+  it('manda el webp a la API con el JWT y devuelve la URL pública', async () => {
+    const f = vi.fn().mockResolvedValueOnce(ok({ urlPublica: 'https://s.test/pub.webp' }))
     vi.stubGlobal('fetch', f)
     expect(await subirFoto(archivo(), 'tapa')).toBe('https://s.test/pub.webp')
-    expect(f.mock.calls[0][0]).toBe('/api/subir-foto')
-    expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer jwt-123' }) })
-    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ tipo: 'tapa' })
-    expect(f.mock.calls[1][0]).toBe('https://s.test/put')
-    expect(f.mock.calls[1][1]).toMatchObject({ method: 'PUT', headers: { 'Content-Type': 'image/webp' } })
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(f.mock.calls[0][0]).toBe('/api/subir-foto?tipo=tapa')
+    expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'image/webp', Authorization: 'Bearer jwt-123' } })
+    const cuerpo = f.mock.calls[0][1].body as Blob
+    expect(cuerpo).toBeInstanceOf(Blob)
+    expect(cuerpo.type).toBe('image/webp')
   })
 
-  it('falla si la API o el PUT responden 4xx, o si no hay sesión', async () => {
+  it('413 lanza FotoPesada y 429 SinLugarParaFotos', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 413 })))
+    await expect(subirFoto(archivo(), 'tapa')).rejects.toBeInstanceOf(FotoPesada)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 429 })))
+    await expect(subirFoto(archivo(), 'perfil')).rejects.toBeInstanceOf(SinLugarParaFotos)
+  })
+
+  it('falla si la API responde otro error, o si no hay sesión', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
     await expect(subirFoto(archivo(), 'tapa')).rejects.toThrow()
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(ok({ urlSubida: 'https://s.test/put', urlPublica: 'u' }))
-      .mockResolvedValueOnce(new Response(null, { status: 403 })))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 500 })))
     await expect(subirFoto(archivo(), 'tapa')).rejects.toThrow()
     getSession.mockResolvedValue({ data: null })
     await expect(subirFoto(archivo(), 'tapa')).rejects.toThrow()
