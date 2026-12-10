@@ -5,3 +5,5 @@ node_modules
 dist
 .vercel
 .superpowers/
+node_modules
+*.tsbuildinfo
