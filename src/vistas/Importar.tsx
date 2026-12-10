@@ -45,10 +45,16 @@ export default function Importar() {
       {resultado && (
         <div role="status">
           <p>{resumenTexto(resultado)}</p>
+          {resultado.saltados.length > 0 && (
+            <>
+              <p className="small">Ya estaban en tu biblioteca:</p>
+              <ul>{resultado.saltados.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </>
+          )}
           {!resultado.metaGuardada && <p className="err">No pudimos guardar tu meta anual. Cargala en Resumen.</p>}
           {resultado.conError.length > 0 && (
             <>
-              <p className="err">No se pudieron importar del todo:</p>
+              <p className="err">No se pudo importar:</p>
               <ul>{resultado.conError.map((t, i) => <li key={i}>{t}</li>)}</ul>
               <p className="small">Si volvés a importar, lo que ya entró se saltea.</p>
             </>

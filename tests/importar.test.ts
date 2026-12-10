@@ -4,15 +4,16 @@ import { vi } from 'vitest'
 const b = vi.hoisted(() => ({ buscarLibros: vi.fn() }))
 const d = vi.hoisted(() => ({
   asegurarLibro: vi.fn(), crearLibroManual: vi.fn(), agregarEjemplar: vi.fn(), agregarFrase: vi.fn(),
-  guardarPerfil: vi.fn(), listarEjemplares: vi.fn(),
+  guardarPerfil: vi.fn(), listarEjemplares: vi.fn(), listarFrasesDeEjemplar: vi.fn(),
   // La clase real vive en datos.ts; el mock expone una equivalente para que importar.ts la reconozca.
   YaEnBiblioteca: class YaEnBiblioteca extends Error { ejemplarId = 'x' },
 }))
 vi.mock('../src/lib/busqueda', () => b)
 vi.mock('../src/lib/datos', () => d)
 
-import { ExportInvalido, importar, parsearExport, resumenTexto, type ExportViejo, type LibroViejo } from '../src/lib/importar'
+import { ExportInvalido, importar as importarReal, parsearExport, resumenTexto, type ExportViejo, type LibroViejo } from '../src/lib/importar'
 
+const importar = (e: ExportViejo, cb: (n: number, t: number) => void = () => {}) => importarReal(e, cb, { pausaMs: 0 })
 const libroViejo = (o: Partial<LibroViejo> = {}): LibroViejo => ({
   titulo: 'Rayuela', autor: 'Julio Cortázar', estado: 'leido', genero: 'Novela', formato: 'papel', paginas: 600, paginaActual: 600,
   inicio: '2026-01-02', fin: '2026-02-10', motivo: '', puntaje: 5, notas: 'Genial', creado: 1767000000000, actualizado: 1770000000000, frases: [], ...o,
@@ -30,6 +31,7 @@ beforeEach(() => {
   d.agregarFrase.mockResolvedValue({})
   d.guardarPerfil.mockResolvedValue({})
   d.listarEjemplares.mockResolvedValue([])
+  d.listarFrasesDeEjemplar.mockResolvedValue([])
 })
 
 describe('parsearExport', () => {
@@ -53,6 +55,11 @@ describe('parsearExport', () => {
     expect(() => parsearExport(JSON.stringify({ version: 1, libros: [{ autor: 'x' }] }))).toThrow(MSG)
     expect(() => parsearExport(JSON.stringify({ version: 1, libros: [{ titulo: '  ' }] }))).toThrow(MSG)
     expect(() => parsearExport(JSON.stringify({ version: 1, libros: [null] }))).toThrow(MSG)
+  })
+  it('rechaza más de 2000 libros', () => {
+    const libros = Array.from({ length: 2001 }, () => ({ titulo: 'A' }))
+    expect(() => parsearExport(JSON.stringify({ version: 1, libros }))).toThrow('Son demasiados libros para importar de una vez (máximo 2000).')
+    expect(parsearExport(JSON.stringify({ version: 1, libros: libros.slice(0, 2000) })).libros).toHaveLength(2000)
   })
   it('completa los campos que faltan', () => {
     const r = parsearExport(JSON.stringify({ version: 1, libros: [{ titulo: 'A' }] }))
@@ -177,18 +184,74 @@ describe('importar: qué se guarda', () => {
 })
 
 describe('importar: repetidos y errores', () => {
-  it('un libro que ya estaba se saltea y se cuenta, sin frases', async () => {
+  it('un libro que ya estaba con todas sus frases se saltea y se cuenta', async () => {
+    d.listarFrasesDeEjemplar.mockResolvedValue([{ texto: 'x' }])
     b.buscarLibros.mockResolvedValue({ candidatos: [cand('Rayuela', 'Julio Cortázar')], fallaron: [] })
     d.agregarEjemplar.mockRejectedValue(new d.YaEnBiblioteca())
     const r = await importar(exp([libroViejo({ frases: [{ texto: 'x', pagina: 1, nota: '', creada: 1 }] })]), () => {})
     expect(d.agregarFrase).not.toHaveBeenCalled()
-    expect(r).toMatchObject({ libros: 0, frases: 0, yaEstaban: 1, conError: [] })
+    expect(r).toMatchObject({ libros: 0, frases: 0, yaEstaban: 1, conError: [], saltados: ['Rayuela'] })
   })
   it('un libro cargado a mano que ya está en la biblioteca no se duplica', async () => {
     d.listarEjemplares.mockResolvedValue([{ libro: { fuente: 'manual', titulo: 'rayuela', autor: 'Cortázar' } }])
     const r = await importar(exp([libroViejo()]), () => {})
     expect(d.crearLibroManual).not.toHaveBeenCalled()
-    expect(r).toMatchObject({ libros: 0, yaEstaban: 1 })
+    expect(r).toMatchObject({ libros: 0, yaEstaban: 1, saltados: ['Rayuela'] })
+  })
+  it('sin autor viejo no se deduplica contra los manuales', async () => {
+    d.listarEjemplares.mockResolvedValue([{ libro: { fuente: 'manual', titulo: 'Rayuela', autor: '' } }])
+    const r = await importar(exp([libroViejo({ autor: '' })]), () => {})
+    expect(d.crearLibroManual).toHaveBeenCalledTimes(1)
+    expect(r.yaEstaban).toBe(0)
+  })
+  it('mismo título y distinto apellido ("Julio Verne" vs "Julio Cortázar") no se deduplica', async () => {
+    d.listarEjemplares.mockResolvedValue([{ libro: { fuente: 'manual', titulo: 'Rayuela', autor: 'Julio Verne' } }])
+    const r = await importar(exp([libroViejo()]), () => {})
+    expect(d.crearLibroManual).toHaveBeenCalledTimes(1)
+    expect(r.yaEstaban).toBe(0)
+  })
+  it('un reintento completa solo las frases que faltaban, sin duplicar', async () => {
+    b.buscarLibros.mockResolvedValue({ candidatos: [cand('Rayuela', 'Julio Cortázar')], fallaron: [] })
+    const err = new d.YaEnBiblioteca(); err.ejemplarId = 'E9'
+    d.agregarEjemplar.mockRejectedValue(err)
+    d.listarFrasesDeEjemplar.mockResolvedValue([{ texto: ' Una  ' }])
+    const fr = [{ texto: 'Una', pagina: 1, nota: '', creada: 1 }, { texto: 'Dos', pagina: 2, nota: '', creada: 2 }]
+    const r = await importar(exp([libroViejo({ frases: fr })]), () => {})
+    expect(d.listarFrasesDeEjemplar).toHaveBeenCalledWith('E9')
+    expect(d.agregarFrase).toHaveBeenCalledTimes(1)
+    expect(d.agregarFrase.mock.calls[0][0]).toMatchObject({ ejemplar_id: 'E9', texto: 'Dos' })
+    expect(r).toMatchObject({ libros: 0, frases: 1, yaEstaban: 1 })
+  })
+  it('una frase que falla no corta las demás del libro y cuenta como error', async () => {
+    d.agregarFrase.mockRejectedValueOnce(new Error('x'))
+    const fr = [{ texto: 'a', pagina: 1, nota: '', creada: 1 }, { texto: 'b', pagina: 1, nota: '', creada: 1 }, { texto: 'c', pagina: 1, nota: '', creada: 1 }]
+    const r = await importar(exp([libroViejo({ frases: fr })]), () => {})
+    expect(d.agregarFrase).toHaveBeenCalledTimes(3)
+    expect(r).toMatchObject({ libros: 1, frases: 2 })
+    expect(r.conError).toEqual(['Rayuela (una frase)'])
+  })
+  it('cuenta los libros cuya búsqueda falló y quedaron a mano', async () => {
+    b.buscarLibros.mockResolvedValueOnce({ candidatos: [], fallaron: ['google'] })
+    b.buscarLibros.mockRejectedValueOnce(new Error('red'))
+    b.buscarLibros.mockResolvedValueOnce({ candidatos: [], fallaron: [] })
+    const r = await importar(exp([libroViejo({ titulo: 'A' }), libroViejo({ titulo: 'B' }), libroViejo({ titulo: 'C' })]), () => {})
+    expect(r).toMatchObject({ aMano: 3, sinBuscar: 2 })
+  })
+  it('un fallo de Google con un candidato bueno de Open Library no cuenta como sin buscar', async () => {
+    b.buscarLibros.mockResolvedValue({ candidatos: [cand('Rayuela', 'Julio Cortázar')], fallaron: ['google'] })
+    const r = await importar(exp([libroViejo()]), () => {})
+    expect(r.sinBuscar).toBe(0)
+  })
+  it('espera entre libros (no antes del primero)', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = importarReal(exp([libroViejo({ titulo: 'A' }), libroViejo({ titulo: 'B' })]), () => {})
+      await vi.advanceTimersByTimeAsync(0)
+      expect(d.agregarEjemplar).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(300)
+      await p
+      expect(d.agregarEjemplar).toHaveBeenCalledTimes(2)
+    } finally { vi.useRealTimers() }
   })
   it('un fallo en un libro del medio se anota y el resto sigue', async () => {
     d.agregarEjemplar.mockImplementation(async (id: string) => {
@@ -198,14 +261,6 @@ describe('importar: repetidos y errores', () => {
     const r = await importar(exp([libroViejo({ titulo: 'A' }), libroViejo({ titulo: 'B' }), libroViejo({ titulo: 'C' })]), () => {})
     expect(r).toMatchObject({ libros: 2, conError: ['B'] })
     expect(d.agregarEjemplar).toHaveBeenCalledTimes(3)
-  })
-  it('un fallo al guardar una frase se anota con el libro y se sigue con los demás', async () => {
-    d.agregarFrase.mockRejectedValueOnce(new Error('x'))
-    const fr = [{ texto: 'a', pagina: 1, nota: '', creada: 1 }]
-    const r = await importar(exp([libroViejo({ titulo: 'A', frases: fr }), libroViejo({ titulo: 'B', frases: fr })]), () => {})
-    expect(r.conError).toEqual(['A'])
-    expect(r.libros).toBe(2)
-    expect(r.frases).toBe(1)
   })
   it('importar el fixture real de punta a punta', async () => {
     b.buscarLibros.mockImplementation(async (q: string) => ({
@@ -219,8 +274,14 @@ describe('importar: repetidos y errores', () => {
 })
 
 describe('resumenTexto', () => {
-  const base = { libros: 3, frases: 5, aMano: 1, yaEstaban: 0, conError: [] as string[], metaGuardada: true }
-  it('texto base', () => expect(resumenTexto(base)).toBe('Se importaron 3 libros y 5 frases (1 cargados a mano)'))
-  it('suma los que ya estaban', () => expect(resumenTexto({ ...base, yaEstaban: 2 })).toBe('Se importaron 3 libros y 5 frases (1 cargados a mano) (2 ya estaban)'))
-  it('suma los errores', () => expect(resumenTexto({ ...base, conError: ['A', 'B'] })).toBe('Se importaron 3 libros y 5 frases (1 cargados a mano) · 2 con error'))
+  const base = { libros: 3, frases: 0, aMano: 1, yaEstaban: 0, saltados: [] as string[], sinBuscar: 0, conError: [] as string[], metaGuardada: true }
+  it('plural', () => expect(resumenTexto(base)).toBe('Se importaron 3 libros y 0 frases (1 cargado a mano)'))
+  it('plural de a mano', () => expect(resumenTexto({ ...base, aMano: 2 })).toBe('Se importaron 3 libros y 0 frases (2 cargados a mano)'))
+  it('singular', () => expect(resumenTexto({ ...base, libros: 1, frases: 1 })).toBe('Se importó 1 libro y 1 frase (1 cargado a mano)'))
+  it('ya estaban', () => {
+    expect(resumenTexto({ ...base, yaEstaban: 1 })).toBe('Se importaron 3 libros y 0 frases (1 cargado a mano) (1 ya estaba)')
+    expect(resumenTexto({ ...base, yaEstaban: 2 })).toBe('Se importaron 3 libros y 0 frases (1 cargado a mano) (2 ya estaban)')
+  })
+  it('sin buscar', () => expect(resumenTexto({ ...base, sinBuscar: 2 })).toBe('Se importaron 3 libros y 0 frases (1 cargado a mano) · 2 sin buscar (quedaron a mano)'))
+  it('errores', () => expect(resumenTexto({ ...base, conError: ['A', 'B'] })).toBe('Se importaron 3 libros y 0 frases (1 cargado a mano) · 2 con error'))
 })

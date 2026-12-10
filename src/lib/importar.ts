@@ -1,5 +1,5 @@
 import { buscarLibros } from './busqueda'
-import { agregarEjemplar, agregarFrase, asegurarLibro, crearLibroManual, guardarPerfil, listarEjemplares, YaEnBiblioteca } from './datos'
+import { agregarEjemplar, agregarFrase, asegurarLibro, crearLibroManual, guardarPerfil, listarEjemplares, listarFrasesDeEjemplar, YaEnBiblioteca } from './datos'
 import type { CandidatoLibro, Estado, Libro } from './tipos'
 
 export interface FraseVieja { texto: string; pagina: number; nota: string; creada: number }
@@ -11,6 +11,10 @@ export interface ExportViejo { version: 1; exportado: string; meta: number; libr
 export interface ResultadoImportacion {
   libros: number; frases: number; aMano: number
   yaEstaban: number
+  // Títulos de los libros que se saltearon porque ya estaban.
+  saltados: string[]
+  // Libros cuya búsqueda falló (cuota, red) y quedaron cargados a mano.
+  sinBuscar: number
   // Títulos de los libros que no se pudieron importar del todo.
   conError: string[]
   metaGuardada: boolean
@@ -50,10 +54,13 @@ function leerLibro(x: unknown): LibroViejo {
   }
 }
 
+export const MAXIMO_LIBROS = 2000
+
 export function parsearExport(textoCrudo: string): ExportViejo {
   let crudo: unknown
   try { crudo = JSON.parse(textoCrudo) } catch { throw new ExportInvalido() }
   if (!esObjeto(crudo) || crudo.version !== 1 || !Array.isArray(crudo.libros)) throw new ExportInvalido()
+  if (crudo.libros.length > MAXIMO_LIBROS) throw new ExportInvalido(`Son demasiados libros para importar de una vez (máximo ${MAXIMO_LIBROS}).`)
   return {
     version: 1, exportado: texto(crudo.exportado), meta: entero(crudo.meta),
     libros: crudo.libros.map(leerLibro),
@@ -74,67 +81,101 @@ export function esElMismo(viejo: { titulo: string; autor: string }, otro: { titu
   return [...apellidos(otro.autor)].some((w) => mios.has(w))
 }
 
-async function buscarCandidato(l: LibroViejo): Promise<CandidatoLibro | undefined> {
+// Para no duplicar libros cargados a mano: exige autor y que coincida el último nombre (el apellido).
+const ultimo = (s: string) => {
+  const w = sinAcentos(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const u = w[w.length - 1] ?? ''
+  return u.length >= 3 ? u : ''
+}
+function mismoManual(viejo: { titulo: string; autor: string }, otro: { titulo: string; autor: string }): boolean {
+  if (tituloNormal(viejo.titulo) !== tituloNormal(otro.titulo)) return false
+  const u = ultimo(viejo.autor)
+  return !!u && u === ultimo(otro.autor)
+}
+
+async function buscarCandidato(l: LibroViejo): Promise<{ candidato?: CandidatoLibro; fallo: boolean }> {
   try {
-    const { candidatos } = await buscarLibros(`${l.titulo} ${l.autor}`.trim())
-    return candidatos.find((c) => esElMismo(l, c))
+    const { candidatos, fallaron } = await buscarLibros(`${l.titulo} ${l.autor}`.trim())
+    return { candidato: candidatos.find((c) => esElMismo(l, c)), fallo: fallaron.length > 0 }
   } catch {
     // Sin red o con los dos proveedores caídos se carga a mano: la importación no se corta.
-    return undefined
+    return { fallo: true }
   }
 }
 
 // ---------- Importación ----------
 
 const aIso = (ms: number) => new Date(ms).toISOString()
+const pausa = (ms: number) => (ms > 0 ? new Promise<void>((ok) => setTimeout(ok, ms)) : Promise.resolve())
+const clave = (t: string) => t.replace(/\s+/g, ' ').trim()
 
-export async function importar(exp: ExportViejo, alProgresar: (n: number, total: number) => void): Promise<ResultadoImportacion> {
-  const r: ResultadoImportacion = { libros: 0, frases: 0, aMano: 0, yaEstaban: 0, conError: [], metaGuardada: true }
+export interface OpcionesImportar { pausaMs?: number }
+
+export async function importar(
+  exp: ExportViejo, alProgresar: (n: number, total: number) => void, { pausaMs = 300 }: OpcionesImportar = {},
+): Promise<ResultadoImportacion> {
+  const r: ResultadoImportacion = { libros: 0, frases: 0, aMano: 0, yaEstaban: 0, saltados: [], sinBuscar: 0, conError: [], metaGuardada: true }
   let existentes: Promise<{ libro: Pick<Libro, 'fuente' | 'titulo' | 'autor'> }[]> | undefined
   // Los libros cargados a mano no tienen id compartido, así que para no duplicarlos al importar dos veces
   // se comparan con lo que ya hay en la biblioteca (se lee una sola vez).
   const yaCargadoAMano = async (l: LibroViejo) => {
     existentes ??= listarEjemplares().catch(() => [])
-    return (await existentes).some((e) => e.libro.fuente === 'manual' && esElMismo(l, e.libro))
+    return (await existentes).some((e) => e.libro.fuente === 'manual' && mismoManual(l, e.libro))
+  }
+
+  // Agrega las frases que faltan (una que falla no corta las demás). `ya` son los textos que el ejemplar ya tiene.
+  const cargarFrases = async (l: LibroViejo, ejemplarId: string, ya: Set<string>) => {
+    for (const f of l.frases) {
+      if (ya.has(clave(f.texto))) continue
+      try {
+        await agregarFrase({
+          ejemplar_id: ejemplarId, texto: f.texto, pagina: f.pagina || null, nota: f.nota, vis: 'privado',
+          ...(f.creada && { creada: aIso(f.creada) }),
+        })
+        ya.add(clave(f.texto))
+        r.frases++
+      } catch { r.conError.push(`${l.titulo} (una frase)`) }
+    }
   }
 
   const total = exp.libros.length
   for (const [i, l] of exp.libros.entries()) {
     alProgresar(i + 1, total)
+    if (i > 0) await pausa(pausaMs)
     try {
-      const candidato = await buscarCandidato(l)
+      const { candidato, fallo } = await buscarCandidato(l)
       let libro: Libro
       let manual = false
       if (candidato) libro = await asegurarLibro(candidato)
       else {
-        if (await yaCargadoAMano(l)) { r.yaEstaban++; continue }
+        if (await yaCargadoAMano(l)) { r.yaEstaban++; r.saltados.push(l.titulo); continue }
         libro = await crearLibroManual({ titulo: l.titulo, autor: l.autor, paginas: l.paginas || null })
         manual = true
+        if (fallo) r.sinBuscar++
       }
-      let ejemplar
+      let ejemplarId: string
       try {
-        ejemplar = await agregarEjemplar(libro.id, {
+        ejemplarId = (await agregarEjemplar(libro.id, {
           estado: l.estado, formato: l.formato, genero: l.genero, paginas: l.paginas, pagina_actual: l.paginaActual,
           inicio: l.inicio || null, fin: l.fin || null, motivo: l.motivo, puntaje: l.puntaje,
           vis: 'privado', vis_manual: true,
           ...(l.notas.trim() && { notas: l.notas, notas_vis: 'privado' as const }),
           ...(l.creado && { creado: aIso(l.creado) }), ...(l.actualizado && { actualizado: aIso(l.actualizado) }),
-        })
+        })).id
       } catch (e) {
-        if (e instanceof YaEnBiblioteca) { r.yaEstaban++; continue }
-        throw e
+        if (!(e instanceof YaEnBiblioteca)) throw e
+        // Ya estaba: se completan solo las frases que faltaron en una importación anterior.
+        r.yaEstaban++
+        r.saltados.push(l.titulo)
+        if (l.frases.length) {
+          const previas = await listarFrasesDeEjemplar(e.ejemplarId)
+          await cargarFrases(l, e.ejemplarId, new Set(previas.map((f) => clave(f.texto))))
+        }
+        continue
       }
       r.libros++
       if (manual) r.aMano++
-      try {
-        for (const f of l.frases) {
-          await agregarFrase({
-            ejemplar_id: ejemplar.id, texto: f.texto, pagina: f.pagina || null, nota: f.nota, vis: 'privado',
-            ...(f.creada && { creada: aIso(f.creada) }),
-          })
-          r.frases++
-        }
-      } catch { r.conError.push(l.titulo) }
+      await cargarFrases(l, ejemplarId, new Set())
     } catch { r.conError.push(l.titulo) }
   }
 
@@ -145,7 +186,10 @@ export async function importar(exp: ExportViejo, alProgresar: (n: number, total:
 }
 
 export function resumenTexto(r: ResultadoImportacion): string {
-  return `Se importaron ${r.libros} libros y ${r.frases} frases (${r.aMano} cargados a mano)`
-    + (r.yaEstaban > 0 ? ` (${r.yaEstaban} ya estaban)` : '')
+  const pl = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios)
+  return `${pl(r.libros, 'Se importó', 'Se importaron')} ${r.libros} ${pl(r.libros, 'libro', 'libros')} y ${r.frases} ${pl(r.frases, 'frase', 'frases')}`
+    + ` (${r.aMano} ${pl(r.aMano, 'cargado', 'cargados')} a mano)`
+    + (r.yaEstaban > 0 ? ` (${r.yaEstaban} ya ${pl(r.yaEstaban, 'estaba', 'estaban')})` : '')
+    + (r.sinBuscar > 0 ? ` · ${r.sinBuscar} sin buscar (quedaron a mano)` : '')
     + (r.conError.length > 0 ? ` · ${r.conError.length} con error` : '')
 }
