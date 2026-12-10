@@ -3,6 +3,17 @@ import type { Enlace } from './tipos'
 
 const MAX_URL = 2000
 
+// true si es una URL absoluta http(s). Se usa también al dibujar: lo guardado en la base no es de fiar.
+export function esHttp(u: unknown): u is string {
+  if (typeof u !== 'string') return false
+  try {
+    const p = new URL(u).protocol
+    return p === 'http:' || p === 'https:'
+  } catch {
+    return false
+  }
+}
+
 // Lo que pegó la persona → URL http(s) normalizada, o null si no parece un link.
 // "www.x.com" sin esquema se completa con https://. Otros esquemas (ftp://, javascript:) no se aceptan,
 // y un nombre sin punto ("notaurl") tampoco: no es un sitio de internet.
@@ -27,7 +38,7 @@ export async function obtenerVistaPrevia(url: string): Promise<Enlace> {
     const r = await fetch(`/api/vista-previa?url=${encodeURIComponent(url)}`, { headers: { Authorization: `Bearer ${await jwtSesion()}` } })
     if (!r.ok) return { url }
     const { titulo, imagen } = (await r.json()) as { titulo?: unknown; imagen?: unknown }
-    return { url, ...(typeof titulo === 'string' && titulo && { titulo }), ...(typeof imagen === 'string' && imagen && { imagen }) }
+    return { url, ...(typeof titulo === 'string' && titulo && { titulo }), ...(esHttp(imagen) && { imagen }) }
   } catch {
     return { url }
   }

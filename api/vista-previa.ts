@@ -118,6 +118,7 @@ async function descargar(inicial: string, signal: AbortSignal): Promise<{ html: 
   try { url = new URL(inicial) } catch { return null }
   for (let salto = 0; salto <= MAX_REDIRECTS; salto++) {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    if (!['', '80', '443'].includes(url.port)) return null // solo puertos web por defecto
     if (!(await conAbort(hostPermitido(url.hostname), signal))) return null
     const r = await fetch(url.href, {
       redirect: 'manual', signal,
@@ -154,7 +155,7 @@ function decodificar(s: string): string {
 
 function metas(html: string): Map<string, string> {
   const out = new Map<string, string>()
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of html.match(/<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi) ?? []) {
     const attrs: Record<string, string> = {}
     for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? ''
     const clave = (attrs.property || attrs.name || '').toLowerCase()

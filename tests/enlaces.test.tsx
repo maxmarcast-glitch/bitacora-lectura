@@ -145,6 +145,55 @@ describe('<Enlaces>', () => {
   })
 })
 
+describe('<Enlaces>: seguridad y ediciones rápidas', () => {
+  it('un url javascript: o una imagen data: guardados no se dibujan como link ni img', () => {
+    render(<Caja inicial={[
+      { url: 'javascript:alert(1)', titulo: 'Malo' },
+      { url: 'data:text/html,hola', titulo: 'Malo2' },
+      { url: 'https://ok.com/', titulo: 'Bueno', imagen: 'data:image/svg+xml,<svg/>' },
+    ]} />)
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: /Bueno/ })).toHaveAttribute('href', 'https://ok.com/')
+    expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('la imagen http(s) lleva referrerpolicy no-referrer', () => {
+    render(<Caja inicial={[{ url: 'https://ok.com/', titulo: 'B', imagen: 'https://i.test/a.png' }]} />)
+    expect(document.querySelector('img')).toHaveAttribute('referrerpolicy', 'no-referrer')
+  })
+
+  it('obtenerVistaPrevia descarta una imagen que no es http(s)', async () => {
+    fetchMock.mockResolvedValue(respuesta({ titulo: 'T', imagen: 'javascript:1' }))
+    expect(await obtenerVistaPrevia('https://x.com/')).toEqual({ url: 'https://x.com/', titulo: 'T' })
+  })
+
+  it('dos Quitar seguidos terminan con ambos fuera y el último guardado sin ninguno', async () => {
+    const onCambio = vi.fn(async () => { await new Promise((r) => setTimeout(r, 10)) })
+    render(<Caja onCambio={onCambio} inicial={[{ url: 'https://a.com/', titulo: 'A' }, { url: 'https://b.com/', titulo: 'B' }]} />)
+    const [q1, q2] = screen.getAllByRole('button', { name: 'Quitar link' })
+    fireEvent.click(q1)
+    fireEvent.click(q2)
+    await waitFor(() => expect(onCambio).toHaveBeenCalledTimes(2))
+    expect(onCambio).toHaveBeenNthCalledWith(1, [{ url: 'https://b.com/', titulo: 'B' }])
+    expect(onCambio).toHaveBeenLastCalledWith([])
+    await waitFor(() => expect(screen.queryAllByRole('link')).toHaveLength(0))
+  })
+
+  it('un Quitar durante un alta pendiente termina consistente', async () => {
+    let soltar!: (v: unknown) => void
+    fetchMock.mockReturnValue(new Promise((r) => { soltar = r }))
+    const onCambio = vi.fn()
+    const u = userEvent.setup()
+    render(<Caja onCambio={onCambio} inicial={[{ url: 'https://a.com/', titulo: 'A' }]} />)
+    await u.type(screen.getByLabelText('Pegá un link'), 'https://x.com/n{Enter}')
+    await u.click(screen.getByRole('button', { name: 'Quitar link' }))
+    soltar(respuesta({ titulo: 'X' }))
+    await waitFor(() => expect(onCambio).toHaveBeenCalledTimes(2))
+    expect(onCambio).toHaveBeenNthCalledWith(1, [])
+    expect(onCambio).toHaveBeenLastCalledWith([{ url: 'https://x.com/n', titulo: 'X' }])
+  })
+})
+
 describe('DetalleLibro: sección Enlaces', () => {
   const ejemplar = (enlaces: Enlace[] = []): Ejemplar => ({
     id: 'e1', usuario_id: 'u', libro_id: 'l', libro: { id: 'l', titulo: 'Rayuela', autor: 'Cortázar' } as Ejemplar['libro'],

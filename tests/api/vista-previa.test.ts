@@ -150,6 +150,24 @@ describe('GET /api/vista-previa: SSRF', () => {
   })
 })
 
+describe('GET /api/vista-previa: puertos y meta con >', () => {
+  it('solo acepta puertos por defecto, en la URL inicial y en cada redirect', async () => {
+    expect(await (await pedir('https://ejemplo.test:8080/')).json()).toEqual({})
+    expect(await (await pedir('http://ejemplo.test:6379/')).json()).toEqual({})
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValueOnce(redirigir('http://ejemplo.test:8080/x'))
+    expect(await (await pedir('https://ejemplo.test/')).json()).toEqual({})
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    fetchMock.mockResolvedValue(html('<title>Ok</title>'))
+    expect(await (await pedir('https://ejemplo.test:443/')).json()).toEqual({ titulo: 'Ok' })
+  })
+
+  it('un content con ">" adentro no corta la etiqueta meta', async () => {
+    fetchMock.mockResolvedValue(html('<meta property="og:title" content="a > b"><meta property="og:image" content="https://i.test/x.png">'))
+    expect(await (await pedir('https://ejemplo.test/')).json()).toEqual({ titulo: 'a > b', imagen: 'https://i.test/x.png' })
+  })
+})
+
 describe('GET /api/vista-previa: respuesta remota', () => {
   it('una respuesta que no es text/html devuelve {}', async () => {
     fetchMock.mockResolvedValue(html('<title>No</title>', 'application/json'))

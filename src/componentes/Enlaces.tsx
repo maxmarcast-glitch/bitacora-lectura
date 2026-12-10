@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { normalizarUrl, obtenerVistaPrevia } from '../lib/enlaces'
+import { esHttp, normalizarUrl, obtenerVistaPrevia } from '../lib/enlaces'
 import type { Enlace } from '../lib/tipos'
 
 interface Props {
@@ -16,10 +16,11 @@ function dominio(url: string): string {
 
 function Tarjeta({ enlace, onQuitar }: { enlace: Enlace; onQuitar: () => void }) {
   const [imagenRota, setImagenRota] = useState(false)
+  if (!esHttp(enlace.url)) return null
   return (
     <li className="enlace">
       <a href={enlace.url} target="_blank" rel="noopener noreferrer">
-        {enlace.imagen && !imagenRota && <img src={enlace.imagen} alt="" loading="lazy" onError={() => setImagenRota(true)} />}
+        {esHttp(enlace.imagen) && !imagenRota && <img src={enlace.imagen} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setImagenRota(true)} />}
         <span className="txt">
           <b>{enlace.titulo || dominio(enlace.url)}</b>
           {enlace.titulo && <small>{dominio(enlace.url)}</small>}
@@ -37,6 +38,19 @@ export default function Enlaces({ valor, onCambio, max, etiqueta = 'Pegá un lin
   const [ocupado, setOcupado] = useState(false)
   const actual = useRef(lista)
   actual.current = lista
+  // Todas las modificaciones pasan por una cola: cada una parte de la lista que dejó la anterior.
+  const cola = useRef<Promise<unknown>>(Promise.resolve())
+  function encolar<T>(tarea: () => Promise<T>): Promise<T> {
+    const corrida = cola.current.then(tarea)
+    cola.current = corrida.catch(() => {})
+    return corrida
+  }
+  // Devuelve true si se guardó. actual se adelanta sin esperar al render.
+  async function guardar(nueva: Enlace[]): Promise<boolean> {
+    if ((await onCambio(nueva)) === false) return false
+    actual.current = nueva
+    return true
+  }
 
   async function agregar(ev: FormEvent) {
     ev.preventDefault()
@@ -48,18 +62,19 @@ export default function Enlaces({ valor, onCambio, max, etiqueta = 'Pegá un lin
     setOcupado(true)
     try {
       const enlace = await obtenerVistaPrevia(url)
-      // Pudo haber cambios mientras se esperaba la vista previa: se parte de la lista más reciente.
-      const base = actual.current
-      if (base.some((e) => e.url === url)) { setTexto(''); return }
-      if (max !== undefined && base.length >= max) return
-      if ((await onCambio([...base, enlace])) !== false) setTexto('')
+      await encolar(async () => {
+        const base = actual.current
+        if (base.some((e) => e.url === url)) { setTexto(''); return }
+        if (max !== undefined && base.length >= max) return
+        if (await guardar([...base, enlace])) setTexto('')
+      })
     } finally {
       setOcupado(false)
     }
   }
 
-  async function quitar(url: string) {
-    await onCambio(actual.current.filter((e) => e.url !== url))
+  function quitar(url: string) {
+    return encolar(async () => { await guardar(actual.current.filter((e) => e.url !== url)) })
   }
 
   const lleno = max !== undefined && lista.length >= max
