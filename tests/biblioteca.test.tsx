@@ -202,12 +202,14 @@ describe('Biblioteca: detalle', () => {
     await waitFor(() => expect(d.listarEjemplares).toHaveBeenCalledTimes(2))
   })
 
-  it('los avisos se muestran dentro del detalle abierto; los errores como alert', async () => {
+  it('los avisos se muestran dentro del detalle abierto (región asertiva si es error)', async () => {
     const u = await abrir([dune], 'Dune')
     d.actualizarEjemplar.mockRejectedValueOnce(new Error('x'))
     await u.click(screen.getByRole('button', { name: 'Guardar notas' }))
-    const alerta = await screen.findByRole('alert')
-    expect(screen.getByRole('dialog', { name: 'Dune' })).toContainElement(alerta)
+    const msg = await screen.findByText('No se pudo guardar el cambio. Probá de nuevo.')
+    const dlg = screen.getByRole('dialog', { name: 'Dune' })
+    expect(dlg).toContainElement(msg)
+    expect(msg.closest('[aria-live]')).toHaveAttribute('aria-live', 'assertive')
   })
 })
 
@@ -232,7 +234,8 @@ describe('Biblioteca: editar datos', () => {
     await u.click(within(dlg).getByRole('button', { name: 'Guardar cambios' }))
     expect(d.actualizarLibroManual).toHaveBeenCalledWith('l5', { titulo: 'Mío 2', autor: 'Autora', paginas: 100 })
     expect(d.actualizarEjemplar).toHaveBeenCalledWith('5', expect.objectContaining({ estado: 'leyendo', genero: 'Novela', paginas: 100, pagina_actual: 10 }))
-    expect(await screen.findByText('Se guardaron los cambios.')).toBeInTheDocument()
+    const dlgGuardado = await screen.findByRole('dialog', { name: 'Mío' })
+    await waitFor(() => expect(dlgGuardado).toContainElement(screen.getByText('Se guardaron los cambios.')))
   })
 
   it('título y autor son de solo lectura en un libro de Google y no se actualiza el libro', async () => {
@@ -322,7 +325,7 @@ describe('Biblioteca: agregar libro', () => {
     const u = userEvent.setup()
     render(<Biblioteca />)
     await llenarYGuardar(u, 'Dune')
-    expect(await screen.findByText('Ya está en tu biblioteca')).toBeInTheDocument()
-    expect(await screen.findByRole('dialog', { name: 'Dune' })).toBeInTheDocument()
+    const dlg = await screen.findByRole('dialog', { name: 'Dune' })
+    await waitFor(() => expect(dlg).toContainElement(screen.getByText('Ya está en tu biblioteca')))
   })
 })
