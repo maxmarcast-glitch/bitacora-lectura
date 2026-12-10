@@ -357,7 +357,7 @@ export interface CandidatoLibro { fuente: Exclude<Fuente, 'manual'>; fuente_id: 
 **Files:**
 - Modify: `vercel.json`, `README.md` (cómo correr, variables, migrar)
 
-- [ ] **Step 1:** `npm run db:migrate` contra la rama principal de Neon. Correr el Data API advisor: sin advertencias.
+- [ ] **Step 1:** `npm run db:migrate -- --main` contra la rama principal de Neon (después, refrescar la caché de esquema de la Data API). Correr el Data API advisor: sin advertencias.
 - [ ] **Step 2:** Crear el repo de GitHub `bitacora-lectores` (privado) y hacer push. Crear el proyecto en Vercel conectado al repo y cargar las variables de entorno de producción.
 - [ ] **Step 3:** En Neon Auth, agregar el dominio de Vercel a los orígenes permitidos. **Google:** si Neon ofrece credenciales administradas, activarlo y poner `VITE_GOOGLE_HABILITADO=true`. Si pide un cliente OAuth propio, dejarlo apagado y anotar en el README los pasos que tiene que hacer Maxi en Google Cloud.
 - [ ] **Step 4: Prueba de humo en producción** (navegador de vista previa): crear una cuenta, completar el perfil, buscar "Rayuela" y agregarla, cargar un libro a mano con foto, guardar una frase con link, ver el Resumen, importar el JSON real, instalar como PWA (Lighthouse "installable") y confirmar que otra cuenta no ve lo privado.
