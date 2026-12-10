@@ -320,6 +320,12 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
       expect(muchos.error?.code).toBe('23514');
       const bio = await A.db.from('perfiles').upsert({ id: A.id, nombre: 'A', bio: 'x'.repeat(161) });
       expect(bio.error?.code).toBe('23514');
+      const motivoLargo = await A.db.from('ejemplares').update({ motivo: 'x'.repeat(2000) }).eq('id', e.id).select();
+      expect(motivoLargo.error).toBeNull();
+      const motivoExcedido = await A.db.from('ejemplares').update({ motivo: 'x'.repeat(2001) }).eq('id', e.id).select();
+      expect(motivoExcedido.error?.code).toBe('23514');
+      const visGigante = await A.db.from('perfiles').upsert({ id: A.id, nombre: 'A', vis_defaults: { relleno: 'x'.repeat(2000) } });
+      expect(visGigante.error?.code).toBe('23514');
     });
 
     it('borrar el ejemplar no borra el libro', async () => {
