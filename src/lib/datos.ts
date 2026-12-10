@@ -40,10 +40,11 @@ const SELECT_EJEMPLAR = '*, libro:libros(*), notas(texto,vis)'
 const COLUMNAS = ['estado', 'formato', 'genero', 'paginas', 'pagina_actual', 'inicio', 'fin', 'motivo', 'puntaje', 'vis', 'vis_manual', 'enlaces', 'creado', 'actualizado'] as const
 
 // La nota vive en su propia tabla; acá se aplana a notas / notas_vis.
+// sin_nota: todavía no hay fila, así que notas_vis no es real (la base usaría la del perfil).
 function aEjemplar(fila: Record<string, unknown>): Ejemplar {
   const { notas, ...resto } = fila
   const n = (Array.isArray(notas) ? notas[0] : notas) as { texto?: string; vis?: Visibilidad } | null | undefined
-  return { ...resto, notas: n?.texto ?? '', notas_vis: n?.vis ?? 'privado' } as unknown as Ejemplar
+  return { ...resto, notas: n?.texto ?? '', notas_vis: n?.vis ?? 'privado', ...(!n && { sin_nota: true }) } as unknown as Ejemplar
 }
 
 async function leerEjemplar(id: string): Promise<Ejemplar> {

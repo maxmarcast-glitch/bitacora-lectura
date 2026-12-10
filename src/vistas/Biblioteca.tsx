@@ -5,13 +5,13 @@ import Toast, { type AvisoToast } from '../componentes/Toast'
 import { ESTADOS, filtrar, ordenar, pct, type Filtro, type Orden } from '../lib/bitacora'
 import { consumirParams, useRuta } from '../lib/ruta'
 import { borrarEjemplar, listarEjemplares, YaEnBiblioteca } from '../lib/datos'
-import type { Ejemplar } from '../lib/tipos'
+import type { Ejemplar, Visibilidad } from '../lib/tipos'
 import DetalleLibro from './DetalleLibro'
 import FormLibro from './FormLibro'
 
 const CHIPS: [Filtro, string][] = [['todos', 'Todos'], ['leyendo', 'Leyendo'], ['porleer', 'Por leer'], ['leido', 'Leídos'], ['abandonado', 'Abandonados']]
 
-export default function Biblioteca() {
+export default function Biblioteca({ visNotas }: { visNotas?: Visibilidad } = {}) {
   const [lista, setLista] = useState<Ejemplar[] | null>(null)
   const [fallo, setFallo] = useState(false)
   const [filtro, setFiltro] = useState<Filtro>('todos')
@@ -144,7 +144,7 @@ export default function Biblioteca() {
 
       {seleccionado && (
         <DetalleLibro key={seleccionado.id} ejemplar={seleccionado} onCambio={reemplazar} onCerrar={() => setAbierto(null)}
-          onEliminar={() => void eliminar(seleccionado)} onEditar={() => { setEditando(seleccionado.id); setAbierto(null) }} avisar={avisar} />
+          onEliminar={() => void eliminar(seleccionado)} onEditar={() => { setEditando(seleccionado.id); setAbierto(null) }} avisar={avisar} visNotasPorDefecto={visNotas} />
       )}
       {agregando && (
         <FormLibro

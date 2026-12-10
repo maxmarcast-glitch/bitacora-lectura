@@ -47,7 +47,8 @@ describe('datos de ejemplares', () => {
     expect(String(log[0].args[0])).toContain('libro:libros(*)')
     expect(String(log[0].args[0])).toContain('notas(texto,vis)')
     expect(r[0]).toMatchObject({ notas: 'buenísimo', notas_vis: 'amigos' })
-    expect(r[1]).toMatchObject({ notas: '', notas_vis: 'privado' })
+    expect(r[1]).toMatchObject({ notas: '', notas_vis: 'privado', sin_nota: true })
+    expect(r[0]).not.toHaveProperty('sin_nota')
   })
 
   it('crearLibroManual inserta con fuente manual y sin creado_por', async () => {

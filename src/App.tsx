@@ -82,7 +82,7 @@ export default function App() {
         {vista === 'perfil' ? <Perfil perfil={perfil} onGuardado={guardado} />
           : vista === 'frases' ? <Frases />
             : vista === 'resumen' ? <Resumen />
-              : vista === 'importar' ? <Importar /> : <Biblioteca />}
+              : vista === 'importar' ? <Importar /> : <Biblioteca visNotas={perfil?.vis_defaults?.notas} />}
       </main>
       {agregable && (
         <button type="button" className="btn fab" onClick={() => { window.location.hash = hashAgregar(vista) }}>

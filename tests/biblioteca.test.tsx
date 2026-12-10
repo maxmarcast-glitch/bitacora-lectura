@@ -165,6 +165,27 @@ describe('Biblioteca: detalle', () => {
     expect(d.actualizarEjemplar).toHaveBeenCalledWith('1', { notas_vis: 'amigos' })
   })
 
+  it('sin nota guardada muestra y manda la visibilidad de notas del perfil', async () => {
+    d.listarEjemplares.mockResolvedValue([{ ...dune, sin_nota: true }])
+    const u = userEvent.setup()
+    render(<Biblioteca visNotas="todos" />)
+    await u.click(await screen.findByRole('button', { name: /Dune/ }))
+    expect(screen.getByLabelText('Quién ve tus notas')).toHaveValue('todos')
+    await u.type(screen.getByLabelText('Notas y opinión'), 'Gran libro')
+    await u.click(screen.getByRole('button', { name: 'Guardar notas' }))
+    expect(d.actualizarEjemplar).toHaveBeenCalledWith('1', { notas: 'Gran libro', notas_vis: 'todos' })
+  })
+
+  it('con nota guardada muestra su visibilidad, no la del perfil', async () => {
+    d.listarEjemplares.mockResolvedValue([{ ...dune, notas: 'vieja', notas_vis: 'amigos' }])
+    const u = userEvent.setup()
+    render(<Biblioteca visNotas="todos" />)
+    await u.click(await screen.findByRole('button', { name: /Dune/ }))
+    expect(screen.getByLabelText('Quién ve tus notas')).toHaveValue('amigos')
+    await u.click(screen.getByRole('button', { name: 'Guardar notas' }))
+    expect(d.actualizarEjemplar).toHaveBeenCalledWith('1', { notas: 'vieja' })
+  })
+
   it('guarda las notas', async () => {
     const u = await abrir([dune], 'Dune')
     await u.type(screen.getByLabelText('Notas y opinión'), 'Gran libro')

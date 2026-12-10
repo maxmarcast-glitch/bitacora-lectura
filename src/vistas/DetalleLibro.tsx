@@ -6,7 +6,7 @@ import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
 import Tapa from '../componentes/Tapa'
 import { ESTADOS, fecha, hoy, pct } from '../lib/bitacora'
 import { actualizarEjemplar, actualizarFrase, agregarFrase, borrarFrase, listarFrasesDeEjemplar } from '../lib/datos'
-import type { Ejemplar, Frase } from '../lib/tipos'
+import type { Ejemplar, Frase, Visibilidad } from '../lib/tipos'
 import FormFrase, { type CamposFrase } from './FormFrase'
 
 interface Props {
@@ -16,9 +16,11 @@ interface Props {
   onEliminar: () => void
   onEditar: () => void
   avisar: (mensaje: string, error?: boolean, accion?: string, alAccionar?: () => void) => void
+  // vis_defaults.notas del perfil: se muestra (y se manda) mientras el libro no tenga nota guardada.
+  visNotasPorDefecto?: Visibilidad
 }
 
-export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onEliminar, onEditar, avisar }: Props) {
+export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onEliminar, onEditar, avisar, visNotasPorDefecto = 'privado' }: Props) {
   const [notas, setNotas] = useState(e.notas)
   const [pagina, setPagina] = useState(e.pagina_actual ? String(e.pagina_actual) : '')
   const { libro } = e
@@ -86,6 +88,8 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
     void cambiar({ pagina_actual: p }, e.paginas && p === e.paginas ? 'Llegaste a la última página. Tocá «Lo terminé» para cerrarlo.' : 'Avance guardado.')
   }
 
+  // Sin nota guardada se muestra la visibilidad del perfil y se manda explícita: lo que se ve es lo que se guarda.
+  const visNotas = e.sin_nota ? visNotasPorDefecto : e.notas_vis
   const datos = [e.genero, e.formato, e.paginas ? `${e.paginas} páginas` : ''].filter(Boolean).join(' · ')
   const fechas = [e.inicio ? `Empezado el ${fecha(e.inicio)}` : '', e.estado === 'leido' && e.fin ? `terminado el ${fecha(e.fin)}` : ''].filter(Boolean).join(', ')
 
@@ -134,11 +138,11 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
 
         <SelectorVisibilidad etiqueta="Quién ve este libro" valor={e.vis} onCambio={(vis) => void cambiar({ vis, vis_manual: true })} />
 
-        <form style={{ display: 'grid', gap: 8 }} noValidate onSubmit={(ev) => { ev.preventDefault(); void cambiar({ notas: notas.trim() }, 'Se guardaron tus notas.') }}>
+        <form style={{ display: 'grid', gap: 8 }} noValidate onSubmit={(ev) => { ev.preventDefault(); void cambiar({ notas: notas.trim(), ...(e.sin_nota && { notas_vis: visNotas }) }, 'Se guardaron tus notas.') }}>
           <label>Notas y opinión
             <textarea className="field" rows={3} maxLength={4000} placeholder="Qué te dejó, qué te gustó, qué no" value={notas} onChange={(ev) => setNotas(ev.target.value)} />
           </label>
-          <SelectorVisibilidad etiqueta="Quién ve tus notas" valor={e.notas_vis} onCambio={(notas_vis) => void cambiar({ notas_vis })} />
+          <SelectorVisibilidad etiqueta="Quién ve tus notas" valor={visNotas} onCambio={(notas_vis) => void cambiar({ notas_vis })} />
           <div className="actions"><button className="btn tonal" type="submit">Guardar notas</button></div>
         </form>
 
