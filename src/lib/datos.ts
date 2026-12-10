@@ -172,9 +172,9 @@ export async function borrarEjemplar(id: string): Promise<() => Promise<void>> {
   }
 }
 
-export async function actualizarLibroManual(id: string, d: { titulo: string; autor: string; paginas?: number | null }): Promise<Libro> {
+export async function actualizarLibroManual(id: string, d: { titulo: string; autor: string; paginas?: number | null; tapa_url?: string | null }): Promise<Libro> {
   const { data, error } = await cliente.from('libros')
-    .update({ titulo: d.titulo, autor: d.autor, paginas: d.paginas ?? null }).eq('id', id).select().single()
+    .update({ titulo: d.titulo, autor: d.autor, paginas: d.paginas ?? null, ...(d.tapa_url !== undefined && { tapa_url: d.tapa_url }) }).eq('id', id).select().single()
   if (error) throw error
   return data as Libro
 }

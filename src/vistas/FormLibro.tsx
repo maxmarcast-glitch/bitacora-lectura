@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import CampoFoto from '../componentes/CampoFoto'
 import Modal from '../componentes/Modal'
 import BuscarLibro from './BuscarLibro'
 import { hoy } from '../lib/bitacora'
@@ -38,6 +39,8 @@ export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar
   const [errActual, setErrActual] = useState(false)
   const [errGeneral, setErrGeneral] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [tapa, setTapa] = useState<string | null>(libroActual?.tapa_url ?? null)
+  const [subiendoFoto, setSubiendoFoto] = useState(false)
 
   const verActual = estado === 'leyendo' || estado === 'abandonado'
 
@@ -63,10 +66,10 @@ export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar
     }
     try {
       if (ejemplar) {
-        if (libroEditable) await actualizarLibroManual(ejemplar.libro_id, { titulo: t, autor: autor.trim(), paginas: total || null })
+        if (libroEditable) await actualizarLibroManual(ejemplar.libro_id, { titulo: t, autor: autor.trim(), paginas: total || null, ...(tapa !== (libroActual?.tapa_url ?? null) && { tapa_url: tapa }) })
         onGuardado(await actualizarEjemplar(ejemplar.id, campos))
       } else {
-        const libro = await crearLibroManual({ titulo: t, autor: autor.trim(), paginas: total || null })
+        const libro = await crearLibroManual({ titulo: t, autor: autor.trim(), paginas: total || null, tapa_url: tapa })
         onGuardado(await agregarEjemplar(libro.id, campos))
       }
     } catch (e) {
@@ -93,6 +96,7 @@ export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar
           {errTitulo && <span className="err">Escribí el título del libro.</span>}
         </label>
         <label>Autor o autora <input className="field" maxLength={200} autoComplete="off" readOnly={!libroEditable} value={autor} onChange={(e) => setAutor(e.target.value)} /></label>
+        {libroEditable && <CampoFoto etiqueta="Foto de la tapa" tipo="tapa" url={tapa} alt="Tapa elegida" onSubida={setTapa} onOcupado={setSubiendoFoto} />}
         <div className="row">
           <label>Estado
             <select className="field" value={estado} onChange={(e) => setEstado(e.target.value as Estado)}>
@@ -127,7 +131,7 @@ export default function FormLibro({ estadoInicial, generos, ejemplar, onCancelar
         {errGeneral && <p className="err" role="alert">{errGeneral}</p>}
         <div className="actions">
           <button className="btn text" type="button" onClick={onCancelar}>Cancelar</button>
-          <button className="btn" type="submit" disabled={guardando}>{ejemplar ? 'Guardar cambios' : 'Guardar libro'}</button>
+          <button className="btn" type="submit" disabled={guardando || subiendoFoto}>{ejemplar ? 'Guardar cambios' : 'Guardar libro'}</button>
         </div>
       </form>
     </Modal>

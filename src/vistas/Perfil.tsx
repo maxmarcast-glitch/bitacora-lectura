@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import CampoFoto from '../componentes/CampoFoto'
 import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
 import { guardarPerfil } from '../lib/datos'
 import type { Perfil as PerfilT, Visibilidad } from '../lib/tipos'
@@ -20,6 +21,9 @@ export default function Perfil({ perfil, onGuardado }: Props) {
   const [vis, setVis] = useState<VisDefaults>({ ...VIS_INICIAL, ...perfil?.vis_defaults })
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [foto, setFoto] = useState<string | null>(perfil?.foto_url ?? null)
+  const [fotoNueva, setFotoNueva] = useState(false)
+  const [subiendoFoto, setSubiendoFoto] = useState(false)
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -30,7 +34,7 @@ export default function Perfil({ perfil, onGuardado }: Props) {
     }
     setGuardando(true)
     try {
-      onGuardado(await guardarPerfil({ nombre: nombre.trim(), bio, vis_defaults: vis }))
+      onGuardado(await guardarPerfil({ nombre: nombre.trim(), bio, vis_defaults: vis, ...(fotoNueva && { foto_url: foto }) }))
     } catch {
       setError('No pudimos guardar tu perfil. Probá de nuevo')
     } finally {
@@ -43,6 +47,7 @@ export default function Perfil({ perfil, onGuardado }: Props) {
   return (
     <form className="dlg panel" onSubmit={enviar} noValidate>
       <h2>{perfil ? 'Tu perfil' : 'Contanos quién sos'}</h2>
+      <CampoFoto etiqueta="Foto de perfil" tipo="perfil" url={foto} alt="Tu foto de perfil" onSubida={(u) => { setFoto(u); setFotoNueva(true) }} onOcupado={setSubiendoFoto} />
       <label>Nombre
         <input className="field" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" required />
       </label>
@@ -58,7 +63,7 @@ export default function Perfil({ perfil, onGuardado }: Props) {
       </div>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="actions">
-        <button type="submit" className="btn" disabled={guardando}>Guardar</button>
+        <button type="submit" className="btn" disabled={guardando || subiendoFoto}>Guardar</button>
       </div>
     </form>
   )
