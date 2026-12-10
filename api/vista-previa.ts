@@ -155,6 +155,44 @@ function decodificar(s: string): string {
 
 const MAX_ANALISIS = 64 * 1024
 const MAX_METAS = 200
+const MAX_TAG = 4096
+
+// Minúsculas solo ASCII: conserva el largo (toLowerCase() cambia el largo con letras como İ y desalinea los índices).
+const minusculasAscii = (s: string) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32))
+
+const esEspacio = (c: string) => c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f'
+
+// Atributos de una etiqueta (sin "<meta" ni ">") en una sola pasada: cada paso avanza el cursor.
+function atributos(t: string): Record<string, string> {
+  const out: Record<string, string> = Object.create(null)
+  const n = t.length
+  let i = 0
+  while (i < n) {
+    while (i < n && (esEspacio(t[i]) || t[i] === '/')) i++
+    const ini = i
+    while (i < n && !esEspacio(t[i]) && t[i] !== '=' && t[i] !== '/' && t[i] !== '"' && t[i] !== "'") i++
+    const nombre = t.slice(ini, i).toLowerCase()
+    if (i === ini) { i++; continue } // '=' o comilla suelta
+    let j = i
+    while (j < n && esEspacio(t[j])) j++
+    if (t[j] !== '=') continue
+    j++
+    while (j < n && esEspacio(t[j])) j++
+    let valor: string
+    if (t[j] === '"' || t[j] === "'") {
+      const fin = t.indexOf(t[j], j + 1)
+      valor = t.slice(j + 1, fin < 0 ? n : fin)
+      i = fin < 0 ? n : fin + 1
+    } else {
+      const v = j
+      while (j < n && !esEspacio(t[j])) j++
+      valor = t.slice(v, j)
+      i = j
+    }
+    if (!(nombre in out)) out[nombre] = valor
+  }
+  return out
+}
 
 // Recorre las etiquetas <meta> en tiempo lineal: indexOf + una pasada que lleva el estado de comillas.
 // Una etiqueta que no cierra corta el recorrido (nunca se vuelve a escanear desde el principio).
@@ -174,8 +212,8 @@ function metas(cabeza: string, minusculas: string): Map<string, string> {
     if (i >= cabeza.length) break // sin cierre: no hay más que leer
     pos = i + 1
     if (!/[\s/]/.test(cabeza[ini + 5] ?? '')) continue // <metadata>, <meta-algo>
-    const attrs: Record<string, string> = {}
-    for (const m of cabeza.slice(ini + 5, i).matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? ''
+    if (i - ini > MAX_TAG) continue // una etiqueta enorme no es un meta real
+    const attrs = atributos(cabeza.slice(ini + 5, i))
     const clave = (attrs.property || attrs.name || '').toLowerCase()
     if (clave && attrs.content !== undefined && !out.has(clave)) out.set(clave, attrs.content)
   }
@@ -194,9 +232,9 @@ function tituloHtml(cabeza: string, minusculas: string): string {
 function extraer(html: string, base: URL): { titulo?: string; imagen?: string } {
   // Solo se analiza el principio (hasta </head> o 64 KB): ahí viven los metadatos.
   let cabeza = html.slice(0, MAX_ANALISIS)
-  const fin = cabeza.toLowerCase().indexOf('</head')
-  if (fin >= 0) cabeza = cabeza.slice(0, fin)
-  const minusculas = cabeza.toLowerCase()
+  let minusculas = minusculasAscii(cabeza)
+  const fin = minusculas.indexOf('</head')
+  if (fin >= 0) { cabeza = cabeza.slice(0, fin); minusculas = minusculas.slice(0, fin) }
   const m = metas(cabeza, minusculas)
   const crudo = m.get('og:title') || tituloHtml(cabeza, minusculas)
   const titulo = decodificar(crudo).replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO)

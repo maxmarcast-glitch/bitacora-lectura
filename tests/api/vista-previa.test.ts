@@ -180,6 +180,31 @@ describe('GET /api/vista-previa: HTML hostil no bloquea (tiempo lineal)', () => 
   })
 })
 
+describe('GET /api/vista-previa: atributos hostiles y mayúsculas Unicode', () => {
+  it.each([
+    ['nombre largo sin =', '<meta ' + 'a'.repeat(64000) + '>'],
+    ['nombre con guiones', '<meta ' + 'a-'.repeat(32000) + '>'],
+    ['muchos a=', '<meta ' + 'a='.repeat(20000) + '>'],
+    ['valor largo', '<meta a="' + 'x'.repeat(64000) + '">'],
+    ['muchos espacios', '<meta a' + ' '.repeat(60000) + '=' + ' '.repeat(60000) + 'b>'],
+    ['muchas comillas', '<meta ' + '="'.repeat(30000) + '>'],
+    ['muchos tags cortos', '<meta a=b>'.repeat(50000)],
+  ])('%s: menos de 200 ms', async (_n, cuerpo) => {
+    fetchMock.mockImplementation(async () => html(cuerpo))
+    await pedir('https://ejemplo.test/')
+    const antes = performance.now()
+    await (await pedir('https://ejemplo.test/')).json()
+    expect(performance.now() - antes).toBeLessThan(200)
+  })
+
+  it('İ antes de las etiquetas no desalinea los índices', async () => {
+    fetchMock.mockResolvedValue(html('İİİİİ<meta property="og:image" content="https://i.test/x.png"><meta property="og:title" content="Con İ"><TITLE>Otro</TITLE>'))
+    expect(await (await pedir('https://ejemplo.test/')).json()).toEqual({ titulo: 'Con İ', imagen: 'https://i.test/x.png' })
+    fetchMock.mockResolvedValue(html('İİİİİ<head><title>Titulo</title></head>'))
+    expect(await (await pedir('https://ejemplo.test/')).json()).toEqual({ titulo: 'Titulo' })
+  })
+})
+
 describe('GET /api/vista-previa: respuesta remota', () => {
   it('una respuesta que no es text/html devuelve {}', async () => {
     fetchMock.mockResolvedValue(html('<title>No</title>', 'application/json'))
