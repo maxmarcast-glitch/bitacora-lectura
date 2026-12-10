@@ -29,6 +29,17 @@ export default function Ingreso() {
     }
   }
 
+  // Redirige a Google; si ni siquiera arranca (red, proveedor apagado) se avisa.
+  async function entrarConGoogle() {
+    setError('')
+    try {
+      const r = await cliente.auth.signIn.social({ provider: 'google', callbackURL: window.location.origin })
+      if (r?.error) setError('No pudimos conectarnos con Google')
+    } catch {
+      setError('No pudimos conectarnos con Google')
+    }
+  }
+
   function cambiarModo() {
     setCreando(!creando)
     setError('')
@@ -57,7 +68,7 @@ export default function Ingreso() {
           <button type="submit" className="btn" disabled={enviando}>{creando ? 'Crear mi cuenta' : 'Entrar'}</button>
         </div>
         {import.meta.env.VITE_GOOGLE_HABILITADO === 'true' && (
-          <button type="button" className="btn tonal" onClick={() => cliente.auth.signIn.social({ provider: 'google', callbackURL: window.location.origin })}>
+          <button type="button" className="btn tonal" onClick={() => void entrarConGoogle()}>
             Entrar con Google
           </button>
         )}

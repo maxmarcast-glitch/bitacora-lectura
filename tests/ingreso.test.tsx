@@ -4,9 +4,10 @@ import { vi } from 'vitest'
 
 const signInEmail = vi.fn()
 const signUpEmail = vi.fn()
+const social = vi.fn()
 
 vi.mock('../src/lib/cliente', () => ({
-  cliente: { auth: { signIn: { email: (...a: unknown[]) => signInEmail(...a), social: vi.fn() }, signUp: { email: (...a: unknown[]) => signUpEmail(...a) } } },
+  cliente: { auth: { signIn: { email: (...a: unknown[]) => signInEmail(...a), social: (...a: unknown[]) => social(...a) }, signUp: { email: (...a: unknown[]) => signUpEmail(...a) } } },
 }))
 
 import Ingreso from '../src/vistas/Ingreso'
@@ -71,6 +72,20 @@ describe('Ingreso', () => {
     vi.stubEnv('VITE_GOOGLE_HABILITADO', 'true')
     render(<Ingreso />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar con Google' })).toBeInTheDocument())
+    vi.unstubAllEnvs()
+  })
+
+  it('si Google falla avisa en vez de quedarse callado', async () => {
+    vi.stubEnv('VITE_GOOGLE_HABILITADO', 'true')
+    const u = userEvent.setup()
+    render(<Ingreso />)
+    social.mockRejectedValueOnce(new Error('red'))
+    await u.click(await screen.findByRole('button', { name: 'Entrar con Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos conectarnos con Google')
+    social.mockResolvedValueOnce({ error: { message: 'x' } })
+    await u.click(screen.getByRole('button', { name: 'Entrar con Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos conectarnos con Google')
+    expect(social).toHaveBeenCalledWith({ provider: 'google', callbackURL: window.location.origin })
     vi.unstubAllEnvs()
   })
 })

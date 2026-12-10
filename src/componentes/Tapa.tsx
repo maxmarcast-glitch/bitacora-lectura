@@ -10,5 +10,5 @@ export default function Tapa({ ejemplar, libro, grande }: Props) {
   const { titulo, autor, tapa_url } = (ejemplar?.libro ?? libro)!
   const [fallo, setFallo] = useState<string | null>(null)
   if (!tapa_url || fallo === tapa_url) return <Lomo titulo={titulo} autor={autor} grande={grande} />
-  return <img className={`tapa${grande ? ' big' : ''}`} src={tapa_url} alt="" loading="lazy" onError={() => setFallo(tapa_url)} />
+  return <img className={`tapa${grande ? ' big' : ''}`} src={tapa_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFallo(tapa_url)} />
 }
