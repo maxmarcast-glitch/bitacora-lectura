@@ -126,7 +126,7 @@ export default function Biblioteca() {
 
       {seleccionado && (
         <DetalleLibro key={seleccionado.id} ejemplar={seleccionado} onCambio={reemplazar} onCerrar={() => setAbierto(null)}
-          onEliminar={() => void eliminar(seleccionado)} onEditar={() => { setEditando(seleccionado.id); setAbierto(null) }} avisar={(m, error) => avisar(m, error)} />
+          onEliminar={() => void eliminar(seleccionado)} onEditar={() => { setEditando(seleccionado.id); setAbierto(null) }} avisar={avisar} />
       )}
       {agregando && (
         <FormLibro

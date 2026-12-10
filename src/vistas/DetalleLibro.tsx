@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import Enlaces from '../componentes/Enlaces'
 import Estrellas from '../componentes/Estrellas'
 import Modal from '../componentes/Modal'
 import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
 import Tapa from '../componentes/Tapa'
 import { ESTADOS, fecha, hoy, pct } from '../lib/bitacora'
-import { actualizarEjemplar } from '../lib/datos'
-import type { Ejemplar } from '../lib/tipos'
+import { actualizarEjemplar, actualizarFrase, agregarFrase, borrarFrase, listarFrasesDeEjemplar } from '../lib/datos'
+import type { Ejemplar, Frase } from '../lib/tipos'
+import FormFrase, { type CamposFrase } from './FormFrase'
 
 interface Props {
   ejemplar: Ejemplar
@@ -14,13 +15,56 @@ interface Props {
   onCerrar: () => void
   onEliminar: () => void
   onEditar: () => void
-  avisar: (mensaje: string, error?: boolean) => void
+  avisar: (mensaje: string, error?: boolean, accion?: string, alAccionar?: () => void) => void
 }
 
 export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onEliminar, onEditar, avisar }: Props) {
   const [notas, setNotas] = useState(e.notas)
   const [pagina, setPagina] = useState(e.pagina_actual ? String(e.pagina_actual) : '')
   const { libro } = e
+  const [frases, setFrases] = useState<Frase[] | null>(null)
+  const [formFrase, setFormFrase] = useState<'nueva' | Frase | null>(null)
+
+  const cargarFrases = useCallback(async () => {
+    try { setFrases(await listarFrasesDeEjemplar(e.id)) } catch { setFrases((f) => f ?? []); avisar('No se pudieron cargar las frases.', true) }
+  }, [e.id, avisar])
+  useEffect(() => { void cargarFrases() }, [e.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function guardarFrase(c: CamposFrase): Promise<boolean> {
+    const editando = formFrase && formFrase !== 'nueva' ? formFrase : null
+    try {
+      if (editando) {
+        const { ejemplar_id: _omitido, ...cambios } = c
+        const nueva = await actualizarFrase(editando.id, cambios)
+        setFrases((l) => (l ?? []).map((x) => (x.id === nueva.id ? nueva : x)))
+      } else {
+        const nueva = await agregarFrase(c)
+        setFrases((l) => [...(l ?? []), nueva])
+      }
+      setFormFrase(null)
+      avisar('Se guardó la frase.')
+      return true
+    } catch {
+      avisar('No se pudo guardar la frase. Probá de nuevo.', true)
+      return false
+    }
+  }
+
+  function ofrecerDeshacerFrase(restaurar: () => Promise<void>, mensaje = 'Se eliminó la frase.') {
+    avisar(mensaje, false, 'Deshacer', async () => {
+      try { await restaurar() } catch { ofrecerDeshacerFrase(restaurar, 'No se pudo deshacer. Probá de nuevo.') } finally { await cargarFrases() }
+    })
+  }
+
+  async function eliminarFrase(f: Frase) {
+    try {
+      const restaurar = await borrarFrase(f.id)
+      setFrases((l) => (l ?? []).filter((x) => x.id !== f.id))
+      ofrecerDeshacerFrase(restaurar)
+    } catch {
+      avisar('No se pudo eliminar la frase. Probá de nuevo.', true)
+    }
+  }
 
   // Devuelve true si se guardó. Si falla, avisa y deja todo como está.
   async function cambiar(cambios: Partial<Ejemplar>, mensajeOk?: string): Promise<boolean> {
@@ -103,6 +147,37 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
           <span className="small">Reseñas, entrevistas, dónde leerlo.</span>
           <Enlaces valor={e.enlaces} onCambio={(enlaces) => cambiar({ enlaces })} />
         </section>
+
+        <section style={{ display: 'grid', gap: 8 }} aria-labelledby="frases-titulo">
+          <h3 id="frases-titulo">Frases de este libro ({frases?.length ?? 0})</h3>
+          {(frases ?? []).map((f) => (
+            <div className="dq" key={f.id}>
+              <div style={{ display: 'grid', gap: 6, flex: 1, minWidth: 0 }}>
+                <p>{f.texto}{(f.pagina || f.nota) && <><br /><small>{f.pagina ? `pág. ${f.pagina}` : ''}{f.pagina && f.nota ? ' · ' : ''}{f.nota}</small></>}</p>
+                {f.enlace && (
+                  <Enlaces valor={[f.enlace]} max={1} onCambio={async (l) => {
+                    try {
+                      const nueva = await actualizarFrase(f.id, { enlace: l[0] ?? null })
+                      setFrases((lista) => (lista ?? []).map((x) => (x.id === nueva.id ? nueva : x)))
+                    } catch {
+                      avisar('No se pudo guardar el cambio. Probá de nuevo.', true)
+                      return false
+                    }
+                  }} />
+                )}
+              </div>
+              <button className="mini" type="button" aria-label="Editar frase" onClick={() => setFormFrase(f)}>Editar</button>
+              <button className="x" type="button" aria-label="Eliminar frase" onClick={() => void eliminarFrase(f)}>✕</button>
+            </div>
+          ))}
+          <div className="actions" style={{ justifyContent: 'flex-start' }}>
+            <button className="btn tonal" type="button" onClick={() => setFormFrase('nueva')}>Agregar una frase</button>
+          </div>
+        </section>
+        {formFrase && (
+          <FormFrase ejemplares={[e]} ejemplarId={e.id} frase={formFrase === 'nueva' ? undefined : formFrase}
+            onCancelar={() => setFormFrase(null)} onGuardar={guardarFrase} />
+        )}
 
         <div className="actions">
           <button className="btn danger" type="button" onClick={onEliminar}>Eliminar libro</button>

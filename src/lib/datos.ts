@@ -1,5 +1,5 @@
 import { cliente } from './cliente'
-import type { CandidatoLibro, Ejemplar, Libro, Perfil, Visibilidad } from './tipos'
+import type { CandidatoLibro, Ejemplar, Enlace, Frase, Libro, Perfil, Visibilidad } from './tipos'
 
 async function idUsuario(): Promise<string> {
   const { data } = await cliente.auth.getSession()
@@ -177,4 +177,60 @@ export async function actualizarLibroManual(id: string, d: { titulo: string; aut
     .update({ titulo: d.titulo, autor: d.autor, paginas: d.paginas ?? null, ...(d.tapa_url !== undefined && { tapa_url: d.tapa_url }) }).eq('id', id).select().single()
   if (error) throw error
   return data as Libro
+}
+
+// ---------- Frases ----------
+
+export type FraseConEjemplar = Frase & { ejemplar: Ejemplar }
+
+export interface DatosFrase {
+  ejemplar_id: string
+  texto: string
+  pagina?: number | null
+  nota?: string
+  enlace?: Enlace | null
+  // Solo si el usuario eligió una: si no, la base aplica la de su perfil.
+  vis?: Visibilidad
+}
+
+export async function listarFrases(): Promise<FraseConEjemplar[]> {
+  const id = await idUsuario()
+  const { data, error } = await cliente.from('frases')
+    .select('*, ejemplar:ejemplares(*, libro:libros(*), notas(texto,vis))')
+    .eq('usuario_id', id).order('creada', { ascending: false })
+  if (error) throw error
+  return (data as Record<string, unknown>[]).map((f) => ({ ...f, ejemplar: aEjemplar(f.ejemplar as Record<string, unknown>) }) as unknown as FraseConEjemplar)
+}
+
+export async function listarFrasesDeEjemplar(ejemplarId: string): Promise<Frase[]> {
+  const { data, error } = await cliente.from('frases').select('*').eq('ejemplar_id', ejemplarId).order('creada', { ascending: true })
+  if (error) throw error
+  return data as Frase[]
+}
+
+export async function agregarFrase(d: DatosFrase): Promise<Frase> {
+  const { data, error } = await cliente.from('frases').insert(d).select().single()
+  if (error) throw error
+  return data as Frase
+}
+
+export async function actualizarFrase(id: string, cambios: Partial<Pick<Frase, 'texto' | 'pagina' | 'nota' | 'enlace' | 'vis'>>): Promise<Frase> {
+  const { data, error } = await cliente.from('frases').update(cambios).eq('id', id).select().single()
+  if (error) throw error
+  return data as Frase
+}
+
+// Borra la frase y devuelve una función que la vuelve a crear igual (mismo id y vis) para "Deshacer".
+export async function borrarFrase(id: string): Promise<() => Promise<void>> {
+  const { data, error: e1 } = await cliente.from('frases').select('*').eq('id', id).single()
+  if (e1) throw e1
+  const { error } = await cliente.from('frases').delete().eq('id', id)
+  if (error) throw error
+  const f = data as Frase
+  return async () => {
+    const { error: ei } = await cliente.from('frases').insert({
+      id: f.id, ejemplar_id: f.ejemplar_id, texto: f.texto, pagina: f.pagina, nota: f.nota, enlace: f.enlace, vis: f.vis, creada: f.creada,
+    })
+    if (ei) throw ei
+  }
 }

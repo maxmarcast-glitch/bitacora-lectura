@@ -16,6 +16,10 @@ const d = vi.hoisted(() => {
     crearLibroManual: vi.fn(),
     asegurarLibro: vi.fn(),
     actualizarLibroManual: vi.fn(),
+    listarFrasesDeEjemplar: vi.fn(),
+    agregarFrase: vi.fn(),
+    actualizarFrase: vi.fn(),
+    borrarFrase: vi.fn(),
   }
 })
 const busq = vi.hoisted(() => ({ buscarLibros: vi.fn() }))
@@ -42,6 +46,7 @@ const pendiente = ej('3', 'Rayuela', { estado: 'porleer', paginas: 600 }, 'CortÃ
 
 beforeEach(() => {
   Object.values(d).forEach((f) => { if (typeof f === 'function' && 'mockReset' in f) (f as ReturnType<typeof vi.fn>).mockReset() })
+  d.listarFrasesDeEjemplar.mockResolvedValue([])
   d.actualizarEjemplar.mockImplementation(async (id: string, c: Partial<Ejemplar>) => ({ ...[dune, ficciones, pendiente].find((e) => e.id === id)!, ...c }))
 })
 
