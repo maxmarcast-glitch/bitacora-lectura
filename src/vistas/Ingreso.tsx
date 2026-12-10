@@ -52,7 +52,7 @@ export default function Ingreso() {
         <h2>{creando ? 'Crear cuenta' : 'Entrá a tu bitácora'}</h2>
         {creando && (
           <label>Nombre
-            <input className="field" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" required />
+            <input className="field" maxLength={100} value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" required />
           </label>
         )}
         <label>Mail

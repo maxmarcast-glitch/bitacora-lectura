@@ -49,7 +49,7 @@ export default function Perfil({ perfil, onGuardado }: Props) {
       <h2>{perfil ? 'Tu perfil' : 'Contanos quién sos'}</h2>
       <CampoFoto etiqueta="Foto de perfil" tipo="perfil" url={foto} alt="Tu foto de perfil" onSubida={(u) => { setFoto(u); setFotoNueva(true) }} onOcupado={setSubiendoFoto} />
       <label>Nombre
-        <input className="field" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" required />
+        <input className="field" maxLength={100} value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" required />
       </label>
       <label>Sobre vos
         <textarea className="field" value={bio} maxLength={160} rows={3} aria-describedby="bio-cuenta" onChange={(e) => setBio(e.target.value)} />

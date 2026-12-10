@@ -149,7 +149,7 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
         <section style={{ display: 'grid', gap: 8 }} aria-labelledby="enlaces-titulo">
           <h3 id="enlaces-titulo">Enlaces</h3>
           <span className="small">Reseñas, entrevistas, dónde leerlo.</span>
-          <Enlaces valor={e.enlaces} onCambio={(enlaces) => cambiar({ enlaces })} />
+          <Enlaces valor={e.enlaces} max={20} onCambio={(enlaces) => cambiar({ enlaces })} />
         </section>
 
         <section style={{ display: 'grid', gap: 8 }} aria-labelledby="frases-titulo">
