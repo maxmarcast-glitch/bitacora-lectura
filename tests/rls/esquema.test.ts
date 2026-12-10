@@ -209,12 +209,17 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
         B.db.from('ejemplares').insert({ libro_id: libroB.id, usuario_id: A.id }),
         B.db.from('frases').insert({ ejemplar_id: ejemplarB.id, texto: 'x', usuario_id: A.id }),
         B.db.from('frases').insert({ ejemplar_id: e.id, texto: 'en el ejemplar de A' }),
-        B.db.from('libros').insert({ fuente: 'manual', titulo: 'x', creado_por: A.id }),
         B.db.from('perfiles').insert({ id: A.id, nombre: 'impostor' }),
         B.db.from('ejemplares').update({ usuario_id: A.id }).eq('id', ejemplarB.id),
-        B.db.from('libros').update({ creado_por: A.id }).eq('id', libroB.id),
       ]);
       for (const r of intentos) expect(r.error?.code).toMatch(/^(42501|23505)$/);
+
+      // creado_por lo pone el trigger: lo que mande el cliente se ignora.
+      const { data: creado } = await B.db.from('libros').insert({ fuente: 'manual', titulo: 'x', creado_por: A.id }).select().single();
+      expect(creado?.creado_por).toBe(B.id);
+      await B.db.from('libros').update({ creado_por: A.id }).eq('id', libroB.id);
+      const { data: sigue } = await B.db.from('libros').select('creado_por').eq('id', libroB.id).single();
+      expect(sigue?.creado_por).toBe(B.id);
     });
   });
 
@@ -273,6 +278,50 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
       expect(data ?? []).toHaveLength(0);
     });
 
+    it('nadie puede saber quién agregó un libro de catálogo: creado_por queda null', async () => {
+      const google = await nuevoLibro(A, 'google');
+      const { data: ol } = await A.db.from('libros')
+        .insert({ fuente: 'openlibrary', fuente_id: `OL${randomUUID()}`, titulo: 'T', creado_por: A.id }).select().single();
+      const { data } = await B.db.from('libros').select('id, creado_por').in('id', [google.id, ol!.id]);
+      expect(data).toHaveLength(2);
+      for (const l of data!) expect(l.creado_por).toBeNull();
+      const { data: propio } = await A.db.from('libros').select('creado_por').eq('id', google.id).single();
+      expect(propio?.creado_por).toBeNull();
+    });
+
+    it('un libro manual sí guarda a su dueño', async () => {
+      const manual = await nuevoLibro(A, 'manual');
+      const { data } = await A.db.from('libros').select('creado_por').eq('id', manual.id).single();
+      expect(data?.creado_por).toBe(A.id);
+    });
+
+    it('una tapa de catálogo solo puede venir de Google Books u Open Library', async () => {
+      const fila = (tapa_url: string) => ({ fuente: 'google', fuente_id: `test-${randomUUID()}`, titulo: 'T', tapa_url });
+      const mala = await A.db.from('libros').insert(fila('https://evil.example.com/pixel.gif'));
+      expect(mala.error?.code).toBe('23514');
+      const http = await A.db.from('libros').insert(fila('http://books.google.com/books/content?id=x'));
+      expect(http.error?.code).toBe('23514');
+      const buena = await A.db.from('libros').insert(fila('https://books.google.com/books/content?id=x&img=1'));
+      expect(buena.error).toBeNull();
+      const manualHttp = await A.db.from('libros').insert({ fuente: 'manual', titulo: 'T', tapa_url: 'http://x.example.com/a.webp' });
+      expect(manualHttp.error?.code).toBe('23514');
+    });
+
+    it('rechaza textos demasiado largos', async () => {
+      const largo = await A.db.from('libros').insert({ fuente: 'manual', titulo: 'x'.repeat(501) });
+      expect(largo.error?.code).toBe('23514');
+      const e = await nuevoEjemplar(A);
+      const frase = await A.db.from('frases').insert({ ejemplar_id: e.id, texto: 'x'.repeat(5001) });
+      expect(frase.error?.code).toBe('23514');
+      const nota = await A.db.from('notas').insert({ ejemplar_id: e.id, texto: 'x'.repeat(20001) });
+      expect(nota.error?.code).toBe('23514');
+      const enlaces = Array.from({ length: 21 }, (_, i) => ({ url: `https://example.com/${i}` }));
+      const muchos = await A.db.from('ejemplares').update({ enlaces }).eq('id', e.id).select();
+      expect(muchos.error?.code).toBe('23514');
+      const bio = await A.db.from('perfiles').upsert({ id: A.id, nombre: 'A', bio: 'x'.repeat(161) });
+      expect(bio.error?.code).toBe('23514');
+    });
+
     it('borrar el ejemplar no borra el libro', async () => {
       const e = await nuevoEjemplar(A);
       await A.db.from('ejemplares').delete().eq('id', e.id);
@@ -298,6 +347,22 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
     }
   });
 
+  it('el rol anonymous no puede escribir ni llamar funciones', async () => {
+    const { dataApi } = defaultDeriveNeonUrls(baseUrl!);
+    const alta = await fetch(`${dataApi}/libros`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({ fuente: 'google', fuente_id: `anon-${randomUUID()}`, titulo: 'anon' }),
+    });
+    expect(alta.ok).toBe(false);
+    for (const fn of ['vis_por_defecto', 'usuario_actual']) {
+      const r = await fetch(`${dataApi}/rpc/${fn}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fn === 'vis_por_defecto' ? { estado: 'leido' } : {}),
+      });
+      expect(r.ok, `${fn}: ${r.status}`).toBe(false);
+    }
+  });
+
   it.skipIf(!env.DATABASE_URL_DEV)('todas las tablas de public tienen RLS y anonymous no tiene permisos', async () => {
     const c = new Client(env.DATABASE_URL_DEV);
     await c.connect();
@@ -312,6 +377,10 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
         expect(r.relrowsecurity, r.relname).toBe(true);
         expect(r.anon, r.relname).toBe(false);
       }
+      const { rows: funciones } = await c.query(`
+        select p.proname, has_function_privilege('anonymous', p.oid, 'execute') as anon
+        from pg_proc p where p.pronamespace = 'public'::regnamespace`);
+      for (const f of funciones) expect(f.anon, f.proname).toBe(false);
     } finally {
       await c.end();
     }
