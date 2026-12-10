@@ -118,6 +118,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .head>div{min-width:0;display:flex;flex-direction:column;gap:6px}
 .inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .inline input{width:96px}
+.enlaces{display:grid;gap:8px}
+.enlaces ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.enlace{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--bg)}
+.enlace a{flex:1;min-width:0;display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none}
+.enlace .txt{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.enlace small{color:var(--muted)}
+.enlace img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
 .starbtn{background:none;border:0;cursor:pointer;font-size:1.7rem;line-height:1;padding:4px;color:var(--line)}
 .starbtn.on{color:var(--accent)}
 .dq{border-left:3px solid var(--primary);padding:4px 0 4px 12px;display:flex;gap:8px;justify-content:space-between;align-items:flex-start}

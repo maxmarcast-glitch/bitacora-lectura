@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import Enlaces from '../componentes/Enlaces'
 import Estrellas from '../componentes/Estrellas'
 import Modal from '../componentes/Modal'
 import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
@@ -96,6 +97,12 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
           <SelectorVisibilidad etiqueta="Quién ve tus notas" valor={e.notas_vis} onCambio={(notas_vis) => void cambiar({ notas_vis })} />
           <div className="actions"><button className="btn tonal" type="submit">Guardar notas</button></div>
         </form>
+
+        <section style={{ display: 'grid', gap: 8 }} aria-labelledby="enlaces-titulo">
+          <h3 id="enlaces-titulo">Enlaces</h3>
+          <span className="small">Reseñas, entrevistas, dónde leerlo.</span>
+          <Enlaces valor={e.enlaces} onCambio={(enlaces) => cambiar({ enlaces })} />
+        </section>
 
         <div className="actions">
           <button className="btn danger" type="button" onClick={onEliminar}>Eliminar libro</button>

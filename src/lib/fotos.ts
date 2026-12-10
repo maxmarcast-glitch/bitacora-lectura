@@ -1,4 +1,4 @@
-import { cliente } from './cliente'
+import { jwtSesion } from './sesion'
 
 export class FotoIlegible extends Error {
   constructor() {
@@ -52,20 +52,12 @@ export async function comprimirFoto(f: File): Promise<Blob> {
   }
 }
 
-// El JWT de la sesión de Neon Auth (el mismo que usa la Data API) va como Bearer a la función.
-async function jwt(): Promise<string> {
-  const { data } = await cliente.auth.getSession()
-  const token = data?.session?.token
-  if (!token) throw new Error('Sin sesión')
-  return token
-}
-
 // Comprime, pide la URL firmada a /api/subir-foto, hace el PUT y devuelve la URL pública.
 export async function subirFoto(f: File, tipo: TipoFoto): Promise<string> {
   const blob = await comprimirFoto(f)
   const r = await fetch('/api/subir-foto', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await jwt()}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await jwtSesion()}` },
     body: JSON.stringify({ tipo }),
   })
   if (!r.ok) throw new Error(`subir-foto ${r.status}`)
