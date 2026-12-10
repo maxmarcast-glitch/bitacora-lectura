@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import Enlaces from '../componentes/Enlaces'
 import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
 import Toast, { type AvisoToast } from '../componentes/Toast'
-import { consumirParams, hashAgregar, useRuta } from '../lib/ruta'
+import { consumirParams, hashAgregar, redirigir, useRuta } from '../lib/ruta'
 import { normalizar } from '../lib/bitacora'
 import { actualizarFrase, agregarFrase, borrarFrase, listarEjemplares, listarFrases, type FraseConEjemplar } from '../lib/datos'
 import type { Ejemplar } from '../lib/tipos'
@@ -60,7 +60,7 @@ export default function Frases() {
       setFormulario('nueva')
       consumirParams('frases')
     } else {
-      window.location.hash = hashAgregar('biblioteca')
+      redirigir(hashAgregar('biblioteca'))
     }
   }, [pideAgregar, frases, fallo, libros])
 

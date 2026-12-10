@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
     fetch(req)
       .then((res) => {
         const clave = claveDeCache(req, url)
-        if (clave && res.ok && res.type === 'basic') {
+        if (clave && res.ok && res.type === 'basic' && !(req.mode === 'navigate' && res.redirected)) {
           const copia = res.clone()
           caches.open(CACHE).then((c) => c.put(clave, copia))
         }

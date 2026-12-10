@@ -51,6 +51,17 @@ function respuesta(cuerpo: string, extra: { status?: number; type?: string } = {
   return r
 }
 
+describe('service worker: redirecciones', () => {
+  it('no guarda una navegación a / que vino de una redirección', async () => {
+    const sw = cargarSw()
+    const r = respuesta('<html>')
+    Object.defineProperty(r, 'redirected', { value: true })
+    sw.ponerRed(async () => r)
+    await sw.peticion('https://app.test/', { mode: 'navigate' })
+    expect(sw.guardados()?.has('https://app.test/') ?? false).toBe(false)
+  })
+})
+
 describe('service worker', () => {
   it('usa la caché v2 y borra las viejas al activarse', async () => {
     const sw = cargarSw()

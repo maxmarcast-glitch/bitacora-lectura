@@ -24,7 +24,12 @@ export function useRuta(): Ruta {
 
 // Una vista que ya atendió un pedido de la URL (?agregar, ?libro) lo borra sin sumar entradas al historial.
 export function consumirParams(vista: Vista) {
-  window.history.replaceState(null, '', `#${vista}`)
+  redirigir(`#${vista}`)
+}
+
+// Cambia el hash sin sumar una entrada al historial (Atrás no debe volver a un pedido ya atendido).
+export function redirigir(hash: string) {
+  window.history.replaceState(null, '', hash)
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 }
 

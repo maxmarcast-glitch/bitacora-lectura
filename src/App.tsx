@@ -28,6 +28,7 @@ export default function App() {
   const [perfil, setPerfil] = useState<PerfilT | null | undefined>(undefined)
   const [falloPerfil, setFalloPerfil] = useState(false)
   const idUsuario = usuario?.id
+  const [fotoRota, setFotoRota] = useState<string | null>(null) // la URL que falló; si cambia la foto se vuelve a intentar
 
   useEffect(() => {
     setPerfil(undefined)
@@ -72,7 +73,7 @@ export default function App() {
             ))}
           </nav>
           <a className="me" href="#perfil" aria-label="Mi perfil" aria-current={vista === 'perfil' ? 'page' : undefined}>
-            {perfil?.foto_url ? <img src={perfil.foto_url} alt="" /> : <span aria-hidden="true">{iniciales(perfil?.nombre)}</span>}
+            {perfil?.foto_url && perfil.foto_url !== fotoRota ? <img src={perfil.foto_url} alt="" onError={() => setFotoRota(perfil.foto_url)} /> : <span aria-hidden="true">{iniciales(perfil?.nombre)}</span>}
           </a>
           <button type="button" className="btn text" onClick={() => cliente.auth.signOut()}>Salir</button>
         </div>

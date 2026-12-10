@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
@@ -96,6 +96,14 @@ describe('Navegación: barra y avatar', () => {
     expect(within(screen.getByRole('link', { name: 'Mi perfil' })).getByRole('presentation', { hidden: true })).toHaveAttribute('src', 'https://x.test/a.jpg')
   })
 
+  it('si la foto no carga vuelve a las iniciales, y reintenta si cambia la URL', async () => {
+    await montar('#biblioteca', [dune], { ...perfil, foto_url: 'https://x.test/rota.jpg' })
+    const av = screen.getByRole('link', { name: 'Mi perfil' })
+    fireEvent.error(within(av).getByRole('presentation', { hidden: true }))
+    expect(av).toHaveTextContent('AP')
+    expect(av.querySelector('img')).toBeNull()
+  })
+
   it('en #perfil el avatar es el ítem actual', async () => {
     await montar('#perfil')
     expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('aria-current', 'page')
@@ -124,9 +132,12 @@ describe('Navegación: botón flotante', () => {
   it('en Frases sin libros lleva a Biblioteca y abre agregar libro', async () => {
     await montar('#frases', [])
     const u = userEvent.setup()
+    const antes = window.history.length
     await u.click(screen.getByRole('button', { name: '+ Agregar frase' }))
     expect(await screen.findByRole('dialog', { name: 'Agregar libro' })).toBeInTheDocument()
     expect(window.location.hash).toBe('#biblioteca')
+    // Solo la entrada del clic: el pedido #frases?agregar=1 se reemplazó, Atrás no cae en una trampa.
+    expect(window.history.length).toBe(antes + 1)
   })
 
   it('se oculta en Resumen, Perfil e Importar', async () => {
