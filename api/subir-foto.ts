@@ -1,6 +1,6 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { NoAutorizado, verificarJWT } from './_jwt'
+import { NoAutorizado, verificarJWT } from './_jwt.js'
 
 const TIPOS = ['tapa', 'perfil']
 

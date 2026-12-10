@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { NoAutorizado, verificarJWT } from './_jwt'
+import { NoAutorizado, verificarJWT } from './_jwt.js'
 
 const MAX_BYTES = 512 * 1024
 const MAX_REDIRECTS = 3
