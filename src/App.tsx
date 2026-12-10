@@ -5,6 +5,7 @@ import type { Perfil as PerfilT } from './lib/tipos'
 import Ingreso from './vistas/Ingreso'
 import Biblioteca from './vistas/Biblioteca'
 import Frases from './vistas/Frases'
+import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
 
 function useHash() {
@@ -56,6 +57,7 @@ export default function App() {
           <strong>Bitácora de lectura</strong>
           <a href="#biblioteca">Biblioteca</a>
           <a href="#frases">Frases</a>
+          <a href="#resumen">Resumen</a>
           <a href="#perfil">Perfil</a>
           <button type="button" className="btn text" onClick={() => cliente.auth.signOut()}>Salir</button>
         </div>
@@ -63,7 +65,8 @@ export default function App() {
       <main>
         {perfil === null || hash === '#perfil'
           ? <Perfil perfil={perfil} onGuardado={guardado} />
-          : hash === '#frases' ? <Frases /> : <Biblioteca />}
+          : hash === '#frases' ? <Frases />
+            : hash === '#resumen' ? <Resumen /> : <Biblioteca />}
       </main>
     </>
   )
