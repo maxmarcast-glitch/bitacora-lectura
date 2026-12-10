@@ -15,6 +15,16 @@ interface VolumenGoogle {
 }
 interface DocOpenLibrary { key: string; title?: string; author_name?: string[]; number_of_pages_median?: number; isbn?: string[]; cover_i?: number }
 
+// Las descripciones de Google vienen en HTML: saltos de línea para <br> y </p>, sin etiquetas, con
+// las entidades decodificadas. Se parsea en un documento inerte (DOMParser) y solo se toma el texto.
+export function textoPlano(html: string): string {
+  const conSaltos = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n')
+  const doc = new DOMParser().parseFromString(conSaltos, 'text/html')
+  doc.querySelectorAll('script,style').forEach((n) => n.remove())
+  const texto = doc.body.textContent ?? ''
+  return texto.replace(/\n{3,}/g, '\n\n').trim()
+}
+
 // Las tapas son solo URLs: nunca se descargan. Google las da en http y con el efecto de página doblada.
 function tapaGoogle(i?: { thumbnail?: string; smallThumbnail?: string }): string | null {
   const url = i?.thumbnail ?? i?.smallThumbnail
@@ -32,7 +42,7 @@ function normalizarGoogle(v: VolumenGoogle): { candidato: CandidatoLibro; isbns:
     candidato: {
       fuente: 'google', fuente_id: v.id, isbn: isbn13 ?? isbn10 ?? null, titulo: info.title,
       autor: (info.authors ?? []).join(', '), paginas: info.pageCount || null, tapa_url: tapaGoogle(info.imageLinks),
-      sinopsis: info.description?.trim() || null,
+      sinopsis: (info.description && textoPlano(info.description)) || null,
     },
     isbns: ids.filter((x) => x.type.startsWith('ISBN')).map((x) => x.identifier),
   }

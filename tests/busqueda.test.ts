@@ -52,7 +52,7 @@ describe('buscarLibros', () => {
     expect(candidatos[0]).toEqual({
       fuente: 'google', fuente_id: 'bnmFAAAAMAAJ', isbn: '9788432221552', titulo: 'Rayuela', autor: 'Julio Cortázar', paginas: 635,
       tapa_url: 'https://books.google.com/books/content?id=bnmFAAAAMAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api',
-      sinopsis: expect.stringContaining('Rayuela es una novela'),
+      sinopsis: 'Rayuela es una novela que se puede leer de varias maneras:\nen orden, o saltando entre capítulos.\nCortázar & compañía "tablero"',
     })
     expect(candidatos[1].isbn).toBe('8420519120')
     expect(candidatos[1].autor).toBe('Julio Cortázar, Julio Ortega')

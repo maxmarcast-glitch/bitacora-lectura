@@ -37,10 +37,10 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
     control.current?.abort()
     const texto = q.trim()
     if (!texto) { setResultado(null); setBuscando(false); return }
+    setBuscando(true)
     const ctl = new AbortController()
     control.current = ctl
     const t = setTimeout(() => {
-      setBuscando(true)
       buscarLibros(texto, ctl.signal).then(
         (r) => { if (!ctl.signal.aborted) { setResultado({ q: texto, ...r }); setBuscando(false) } },
         () => { if (!ctl.signal.aborted) { setResultado({ q: texto, candidatos: [], fallaron: ['google', 'openlibrary'] }); setBuscando(false) } },
@@ -106,8 +106,10 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
     )
   }
 
-  const sinResultados = !buscando && resultado !== null && resultado.candidatos.length === 0
-  const caidos = resultado && resultado.candidatos.length > 0 ? resultado.fallaron : []
+  // Solo vale lo que respondió a lo que está escrito ahora; mientras se espera o se busca, nada viejo.
+  const vigente = resultado !== null && resultado.q === q.trim() ? resultado : null
+  const sinResultados = !buscando && vigente !== null && vigente.candidatos.length === 0
+  const caidos = vigente && vigente.candidatos.length > 0 ? vigente.fallaron : []
   return (
     <div className="dlg">
       <h2>Agregar libro</h2>
@@ -118,9 +120,9 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
       {caidos.length > 0 && (
         <p className="small">{caidos.map((p) => NOMBRE[p]).join(' y ')} no respondió; estos resultados pueden estar incompletos.</p>
       )}
-      {resultado && resultado.candidatos.length > 0 && (
+      {vigente && vigente.candidatos.length > 0 && (
         <ul className="resultados">
-          {resultado.candidatos.map((c) => (
+          {vigente.candidatos.map((c) => (
             <li key={`${c.fuente}:${c.fuente_id}`}>
               <button type="button" className="resultado" onClick={() => elegir(c)}>
                 <Tapa libro={c} />
@@ -131,7 +133,7 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
         </ul>
       )}
       {sinResultados ? (
-        <p>No lo encontramos. <button className="btn text" type="button" onClick={() => onManual(resultado.q)}>Cargalo a mano</button></p>
+        <p>No lo encontramos. <button className="btn text" type="button" onClick={() => onManual(q.trim())}>Cargalo a mano</button></p>
       ) : (
         <button className="btn text manual" type="button" onClick={() => onManual(q.trim())}>Cargalo a mano</button>
       )}

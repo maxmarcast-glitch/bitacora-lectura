@@ -7,7 +7,7 @@
    "volumeInfo": {
     "title": "Rayuela",
     "authors": ["Julio Cortázar"],
-    "description": "Rayuela es una novela que se puede leer de varias maneras: en orden, o saltando entre capítulos según un tablero de dirección.",
+    "description": "<p>Rayuela es una novela que se puede leer de varias maneras:<br>en orden, o saltando entre cap&iacute;tulos.</p><p><b>Cortázar</b> &amp; compañía &quot;tablero&quot;<script>alert(1)</script></p>",
     "industryIdentifiers": [{"type": "ISBN_10", "identifier": "8489666156"}, {"type": "ISBN_13", "identifier": "9788432221552"}],
     "pageCount": 635,
     "imageLinks": {

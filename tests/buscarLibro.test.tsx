@@ -130,6 +130,32 @@ describe('Agregar libro: búsqueda', () => {
   })
 })
 
+describe('Agregar libro: resultados viejos', () => {
+  it('al seguir escribiendo no queda "No lo encontramos" ni se precarga el título viejo', async () => {
+    b.buscarLibros.mockResolvedValue({ candidatos: [], fallaron: [] })
+    const u = userEvent.setup()
+    render(<FormLibro {...props()} />)
+    await buscar(u, 'Qwx')
+    expect(await screen.findByText(/No lo encontramos\./)).toBeInTheDocument()
+    b.buscarLibros.mockReturnValue(new Promise(() => {}))
+    await u.type(screen.getByRole('searchbox', { name: /buscar/i }), 'yz')
+    expect(screen.queryByText(/No lo encontramos\./)).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Cargalo a mano' }))
+    expect(screen.getByLabelText(/^Título/)).toHaveValue('Qwxyz')
+  })
+
+  it('al seguir escribiendo se esconden los resultados de la consulta anterior', async () => {
+    b.buscarLibros.mockResolvedValue({ candidatos: [rayuela], fallaron: [] })
+    const u = userEvent.setup()
+    render(<FormLibro {...props()} />)
+    await buscar(u, 'Ray')
+    expect(await screen.findByRole('button', { name: /Rayuela.*Julio/ })).toBeInTheDocument()
+    b.buscarLibros.mockReturnValue(new Promise(() => {}))
+    await u.type(screen.getByRole('searchbox', { name: /buscar/i }), 'u')
+    expect(screen.queryByRole('button', { name: /Rayuela.*Julio/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('Agregar libro: elegir un candidato', () => {
   async function elegir(c: CandidatoLibro, p = props()) {
     b.buscarLibros.mockResolvedValue({ candidatos: [c], fallaron: [] })
