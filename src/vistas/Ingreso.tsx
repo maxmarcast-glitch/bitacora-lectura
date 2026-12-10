@@ -1,0 +1,67 @@
+import { useState, type FormEvent } from 'react'
+import { cliente } from '../lib/cliente'
+
+export default function Ingreso() {
+  const [creando, setCreando] = useState(false)
+  const [nombre, setNombre] = useState('')
+  const [mail, setMail] = useState('')
+  const [clave, setClave] = useState('')
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (creando && clave.length < 8) {
+      setError('La contraseña tiene que tener al menos 8 caracteres')
+      return
+    }
+    setEnviando(true)
+    try {
+      const { error: err } = creando
+        ? await cliente.auth.signUp.email({ name: nombre.trim(), email: mail.trim(), password: clave })
+        : await cliente.auth.signIn.email({ email: mail.trim(), password: clave })
+      if (err) setError(creando ? 'No pudimos crear la cuenta. Revisá los datos o probá con otro mail' : 'El mail o la contraseña no coinciden')
+    } catch {
+      setError('No pudimos conectarnos. Probá de nuevo en un rato')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  function cambiarModo() {
+    setCreando(!creando)
+    setError('')
+  }
+
+  return (
+    <main className="ingreso">
+      <h1>Bitácora de lectura</h1>
+      <form className="dlg panel" onSubmit={enviar} noValidate>
+        <h2>{creando ? 'Crear cuenta' : 'Entrá a tu bitácora'}</h2>
+        {creando && (
+          <label>Nombre
+            <input className="field" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" required />
+          </label>
+        )}
+        <label>Mail
+          <input className="field" type="email" value={mail} onChange={(e) => setMail(e.target.value)} autoComplete="email" required />
+        </label>
+        <label>Contraseña
+          <input className="field" type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete={creando ? 'new-password' : 'current-password'} minLength={creando ? 8 : undefined} required />
+        </label>
+        {error && <p className="err" role="alert">{error}</p>}
+        <div className="actions">
+          <button type="button" className="btn text" onClick={cambiarModo}>{creando ? 'Ya tengo cuenta' : 'Crear cuenta'}</button>
+          <span className="spacer" />
+          <button type="submit" className="btn" disabled={enviando}>{creando ? 'Crear mi cuenta' : 'Entrar'}</button>
+        </div>
+        {import.meta.env.VITE_GOOGLE_HABILITADO === 'true' && (
+          <button type="button" className="btn tonal" onClick={() => cliente.auth.signIn.social({ provider: 'google', callbackURL: window.location.origin })}>
+            Entrar con Google
+          </button>
+        )}
+      </form>
+    </main>
+  )
+}
