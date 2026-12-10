@@ -30,6 +30,7 @@ describe('comprimirFoto', () => {
     imagen(4000, 3000)
     const { canvas, dibujos, llamadas } = simularCanvas([50_000])
     const blob = await comprimirFoto(archivo())
+    expect(createImageBitmap).toHaveBeenCalledWith(expect.any(File), { imageOrientation: 'from-image' })
     expect([canvas.width, canvas.height]).toEqual([800, 600])
     expect(dibujos[0].slice(1)).toEqual([0, 0, 800, 600])
     expect(llamadas).toEqual([{ tipo: 'image/webp', calidad: 0.8 }])
@@ -54,6 +55,29 @@ describe('comprimirFoto', () => {
     const blob = await comprimirFoto(archivo())
     expect(llamadas.map((l) => l.calidad)).toEqual([0.8, 0.6, 0.4])
     expect(blob.size).toBe(200_000)
+  })
+
+  it('si el motor rechaza la opción con TypeError reintenta una vez sin opciones', async () => {
+    const cib = vi.fn().mockRejectedValueOnce(new TypeError('opción')).mockResolvedValueOnce({ width: 100, height: 100, close: vi.fn() })
+    vi.stubGlobal('createImageBitmap', cib)
+    simularCanvas([1000])
+    await comprimirFoto(archivo())
+    expect(cib).toHaveBeenCalledTimes(2)
+    expect(cib.mock.calls[1]).toHaveLength(1)
+  })
+
+  it('una imagen finísima no genera un canvas de 0 px', async () => {
+    imagen(4000, 1)
+    const { canvas } = simularCanvas([1000])
+    await comprimirFoto(archivo())
+    expect([canvas.width, canvas.height]).toEqual([800, 1])
+  })
+
+  it('un navegador que no genera webp lanza FotoIlegible', async () => {
+    imagen(100, 100)
+    const { canvas } = simularCanvas([1000])
+    canvas.toBlob = (cb: (b: Blob | null) => void) => cb(new Blob(['x'], { type: 'image/png' }))
+    await expect(comprimirFoto(archivo())).rejects.toBeInstanceOf(FotoIlegible)
   })
 
   it('si createImageBitmap rechaza (HEIC) lanza FotoIlegible', async () => {

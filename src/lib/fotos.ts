@@ -22,23 +22,30 @@ function aBlob(canvas: HTMLCanvasElement, calidad: number): Promise<Blob> {
 export async function comprimirFoto(f: File): Promise<Blob> {
   let imagen: ImageBitmap
   try {
-    imagen = await createImageBitmap(f)
+    // 'from-image' respeta la orientación EXIF (fotos de celular).
+    try {
+      imagen = await createImageBitmap(f, { imageOrientation: 'from-image' })
+    } catch (e) {
+      // Motores viejos rechazan la opción con TypeError: se reintenta una vez sin opciones.
+      if (!(e instanceof TypeError)) throw e
+      imagen = await createImageBitmap(f)
+    }
   } catch {
     throw new FotoIlegible()
   }
   try {
     const escala = Math.min(1, LADO_MAX / Math.max(imagen.width, imagen.height))
     const canvas = document.createElement('canvas')
-    canvas.width = Math.round(imagen.width * escala)
-    canvas.height = Math.round(imagen.height * escala)
+    canvas.width = Math.max(1, Math.round(imagen.width * escala))
+    canvas.height = Math.max(1, Math.round(imagen.height * escala))
     canvas.getContext('2d')!.drawImage(imagen, 0, 0, canvas.width, canvas.height)
     let blob!: Blob
     for (const calidad of CALIDADES) {
       blob = await aBlob(canvas, calidad)
       if (blob.size <= MAX_BYTES) break
     }
-    // Un navegador sin webp devuelve otro formato y la URL firmada exige image/webp.
-    if (blob.type !== 'image/webp') throw new Error('El navegador no genera webp')
+    // Un navegador sin webp devuelve otro formato y la URL firmada exige image/webp: reintentar no sirve.
+    if (blob.type !== 'image/webp') throw new FotoIlegible()
     return blob
   } finally {
     imagen.close?.()
