@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { cliente } from '../lib/cliente'
+import Recuperar from './Recuperar'
 
 export default function Ingreso() {
   const [creando, setCreando] = useState(false)
@@ -8,6 +9,7 @@ export default function Ingreso() {
   const [clave, setClave] = useState('')
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [recuperando, setRecuperando] = useState(false)
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -45,6 +47,15 @@ export default function Ingreso() {
     setError('')
   }
 
+  if (recuperando) {
+    return (
+      <main className="ingreso">
+        <h1>Bitácora de lectura</h1>
+        <Recuperar mailInicial={mail} onVolver={() => { setRecuperando(false); setError('') }} />
+      </main>
+    )
+  }
+
   return (
     <main className="ingreso">
       <h1>Bitácora de lectura</h1>
@@ -61,6 +72,9 @@ export default function Ingreso() {
         <label>Contraseña
           <input className="field" type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete={creando ? 'new-password' : 'current-password'} minLength={creando ? 8 : undefined} required />
         </label>
+        {!creando && (
+          <button type="button" className="btn text" onClick={() => { setRecuperando(true); setError('') }}>¿Olvidaste tu contraseña?</button>
+        )}
         {error && <p className="err" role="alert">{error}</p>}
         <div className="actions">
           <button type="button" className="btn text" onClick={cambiarModo}>{creando ? 'Ya tengo cuenta' : 'Crear cuenta'}</button>
