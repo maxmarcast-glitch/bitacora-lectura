@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
 const signOut = vi.fn()
-let sesion: { usuario: { id: string; email: string } | null; cargando: boolean }
+let sesion: { usuario: { id: string; email: string; nombre?: string } | null; cargando: boolean }
 const d = vi.hoisted(() => ({
   obtenerPerfil: vi.fn(), guardarPerfil: vi.fn(), listarEjemplares: vi.fn(), listarFrases: vi.fn(),
   listarFrasesDeEjemplar: vi.fn(), borrarEjemplar: vi.fn(), agregarEjemplar: vi.fn(), crearLibroManual: vi.fn(),
@@ -147,6 +147,15 @@ describe('Navegación: Configuración', () => {
     render(<App />)
     expect(await screen.findByText('Contanos quién sos')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Privacidad' })).not.toBeInTheDocument()
+  })
+
+  it('sin perfil precompleta el Nombre con el nombre de la cuenta', async () => {
+    sesion = { usuario: { id: 'u1', email: 'ana@mail.com', nombre: 'Ana Pérez' }, cargando: false }
+    d.obtenerPerfil.mockResolvedValue(null)
+    window.location.hash = ''
+    render(<App />)
+    expect(await screen.findByText('Contanos quién sos')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez')
   })
 })
 

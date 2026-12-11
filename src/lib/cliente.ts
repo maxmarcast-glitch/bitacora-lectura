@@ -8,10 +8,10 @@ export const cliente = createClient({
   dataApi: { url: urls.dataApi },
 })
 
-export interface Usuario { id: string; email: string }
+export interface Usuario { id: string; email: string; nombre: string }
 
 export function useSesion(): { usuario: Usuario | null; cargando: boolean } {
   const { data, isPending } = cliente.auth.useSession()
   const user = data?.user
-  return { usuario: user ? { id: user.id, email: user.email } : null, cargando: isPending }
+  return { usuario: user ? { id: user.id, email: user.email, nombre: user.name ?? '' } : null, cargando: isPending }
 }

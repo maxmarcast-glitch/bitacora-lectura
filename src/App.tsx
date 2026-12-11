@@ -77,7 +77,7 @@ export default function App() {
         </div>
       </header>
       <main>
-        {vista === 'perfil' && perfil === null ? <Perfil perfil={perfil} onGuardado={guardado} />
+        {vista === 'perfil' && perfil === null ? <Perfil perfil={perfil} nombreSugerido={usuario.nombre} onGuardado={guardado} />
           : (vista === 'configuracion' || vista === 'perfil') && perfil ? <Configuracion perfil={perfil} onGuardado={setPerfil} />
             : vista === 'frases' ? <Frases />
               : vista === 'resumen' ? <Resumen />

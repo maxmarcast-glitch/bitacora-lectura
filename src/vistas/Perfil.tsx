@@ -7,10 +7,10 @@ import type { Perfil as PerfilT, Visibilidad } from '../lib/tipos'
 
 type VisDefaults = PerfilT['vis_defaults']
 
-interface Props { perfil: PerfilT | null; onGuardado: (p: PerfilT) => void }
+interface Props { perfil: PerfilT | null; nombreSugerido?: string; onGuardado: (p: PerfilT) => void }
 
-export default function Perfil({ perfil, onGuardado }: Props) {
-  const [nombre, setNombre] = useState(perfil?.nombre ?? '')
+export default function Perfil({ perfil, nombreSugerido, onGuardado }: Props) {
+  const [nombre, setNombre] = useState(perfil ? perfil.nombre : (nombreSugerido ?? ''))
   const [bio, setBio] = useState(perfil?.bio ?? '')
   const [vis, setVis] = useState<VisDefaults>({ ...VIS_INICIAL, ...perfil?.vis_defaults })
   const [error, setError] = useState('')

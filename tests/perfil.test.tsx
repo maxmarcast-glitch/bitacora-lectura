@@ -77,6 +77,22 @@ describe('Perfil', () => {
     expect(screen.getByLabelText('Leyendo')).toHaveValue('todos')
   })
 
+  it('sin perfil usa el nombre sugerido y se puede cambiar', async () => {
+    const u = userEvent.setup()
+    render(<Perfil perfil={null} nombreSugerido="Ana Pérez" onGuardado={() => {}} />)
+    const nombre = screen.getByLabelText('Nombre')
+    expect(nombre).toHaveValue('Ana Pérez')
+    await u.clear(nombre)
+    await u.type(nombre, 'Ana P.')
+    expect(nombre).toHaveValue('Ana P.')
+  })
+
+  it('con perfil manda el nombre del perfil, no el sugerido', () => {
+    const p = { id: 'u1', nombre: 'Ana', foto_url: null, bio: '', meta_anual: 0, vis_defaults: { porleer: 'privado', leyendo: 'amigos', leido: 'amigos', abandonado: 'privado', frases: 'privado', notas: 'privado' } } as const
+    render(<Perfil perfil={p} nombreSugerido="Ana Pérez" onGuardado={() => {}} />)
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Ana')
+  })
+
   it('muestra un error si falla el guardado', async () => {
     fallar = true
     const u = userEvent.setup()
