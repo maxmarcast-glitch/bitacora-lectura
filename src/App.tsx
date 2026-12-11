@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { hashAgregar, redirigir, useRuta } from './lib/ruta'
+import { redirigir, useRuta } from './lib/ruta'
 import { cliente, useSesion } from './lib/cliente'
 import { obtenerPerfil } from './lib/datos'
 import type { Perfil as PerfilT } from './lib/tipos'
@@ -59,7 +59,6 @@ export default function App() {
 
   // Sin perfil todavía lo único que se puede hacer es completarlo.
   const vista = perfil === null ? 'perfil' : vistaRuta
-  const agregable = vista === 'biblioteca' || vista === 'frases'
 
   return (
     <>
@@ -84,11 +83,6 @@ export default function App() {
               : vista === 'resumen' ? <Resumen />
                 : vista === 'importar' ? <Importar /> : <Biblioteca visNotas={perfil?.vis_defaults?.notas} />}
       </main>
-      {agregable && (
-        <button type="button" className="btn fab" onClick={() => { window.location.hash = hashAgregar(vista) }}>
-          {vista === 'frases' ? '+ Agregar frase' : '+ Agregar libro'}
-        </button>
-      )}
     </>
   )
 }

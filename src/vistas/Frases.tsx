@@ -146,6 +146,7 @@ export default function Frases() {
   }
 
   const orden = [...libros].sort((a, b) => Number(b.estado === 'leyendo') - Number(a.estado === 'leyendo') || b.actualizado.localeCompare(a.actualizado))
+  const hayFrases = !!frases?.length
   const elegida = frases?.find((f) => f.id === azarId)
   const buscado = normalizar(q.trim())
   const visibles = (frases ?? []).filter((f) => !buscado || normalizar(`${f.texto} ${f.ejemplar.libro.titulo} ${f.ejemplar.libro.autor} ${f.nota}`).includes(buscado))
@@ -198,10 +199,15 @@ export default function Frases() {
           </>} />
         </article>
       )}
-      <div className="toolbar">
-        <input className="field search" type="search" placeholder="Buscar en frases, libros o autores" aria-label="Buscar frases" value={q} onChange={(ev) => setQ(ev.target.value)} />
-      </div>
+      {hayFrases && (
+        <div className="toolbar">
+          <input className="field search" type="search" placeholder="Buscar en frases, libros o autores" aria-label="Buscar frases" value={q} onChange={(ev) => setQ(ev.target.value)} />
+        </div>
+      )}
       {cuerpo}
+      {hayFrases && libros.length > 0 && (
+        <button type="button" className="btn fab" onClick={() => setFormulario('nueva')}>+ Agregar frase</button>
+      )}
       {formulario && (
         <FormFrase
           ejemplares={orden}

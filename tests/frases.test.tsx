@@ -80,6 +80,46 @@ describe('Frases: estado vacío', () => {
   })
 })
 
+describe('Frases: controles solo con frases', () => {
+  const sinControles = () => {
+    expect(screen.queryByLabelText('Buscar frases')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Agregar frase' })).not.toBeInTheDocument()
+  }
+
+  it('sin libros no hay buscador ni botón flotante', async () => {
+    await abrir([], [])
+    await screen.findByText('Primero sumá un libro')
+    sinControles()
+  })
+
+  it('con libros y sin frases no hay buscador ni botón flotante; sí «Agregar una frase»', async () => {
+    await abrir([])
+    expect(await screen.findByRole('button', { name: 'Agregar una frase' })).toBeInTheDocument()
+    sinControles()
+  })
+
+  it('con frases hay buscador y el botón abre el formulario', async () => {
+    const u = await abrir([f1])
+    expect(await screen.findByLabelText('Buscar frases')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: '+ Agregar frase' }))
+    expect(await screen.findByRole('dialog', { name: 'Agregar frase' })).toBeInTheDocument()
+  })
+
+  it('mientras carga no hay buscador ni botón flotante', async () => {
+    d.listarFrases.mockReturnValue(new Promise(() => {}))
+    render(<Frases />)
+    expect(await screen.findByRole('status')).toHaveTextContent('Cargando tus frases')
+    sinControles()
+  })
+
+  it('si falla la carga no hay buscador ni botón flotante', async () => {
+    d.listarFrases.mockRejectedValue(new Error('red'))
+    render(<Frases />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar tus frases')
+    sinControles()
+  })
+})
+
 describe('Frases: una al azar', () => {
   it('muestra "Una de tus frases" con una de la lista', async () => {
     azar.mockReturnValue(0.5) // 3 frases -> índice 1

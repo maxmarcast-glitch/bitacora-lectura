@@ -126,21 +126,28 @@ export default function Biblioteca({ visNotas }: { visNotas?: Visibilidad } = {}
 
   return (
     <section>
-      <div className="toolbar">
-        <input className="field search" type="search" placeholder="Buscar por título, autor o género" aria-label="Buscar libros" value={q} onChange={(ev) => setQ(ev.target.value)} />
-        <select className="field" aria-label="Ordenar" value={orden} onChange={(ev) => setOrden(ev.target.value as Orden)}>
-          <option value="recientes">Últimos cambios</option>
-          <option value="titulo">Título (A a Z)</option>
-          <option value="autor">Autor (A a Z)</option>
-          <option value="puntaje">Mejor puntuados</option>
-        </select>
-      </div>
-      <div className="chips" role="group" aria-label="Filtrar por estado">
-        {CHIPS.map(([k, t]) => (
-          <button key={k} className="chip" type="button" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <b>{cuenta(k)}</b></button>
-        ))}
-      </div>
+      {lista && lista.length > 0 && (
+        <>
+          <div className="toolbar">
+            <input className="field search" type="search" placeholder="Buscar por título, autor o género" aria-label="Buscar libros" value={q} onChange={(ev) => setQ(ev.target.value)} />
+            <select className="field" aria-label="Ordenar" value={orden} onChange={(ev) => setOrden(ev.target.value as Orden)}>
+              <option value="recientes">Últimos cambios</option>
+              <option value="titulo">Título (A a Z)</option>
+              <option value="autor">Autor (A a Z)</option>
+              <option value="puntaje">Mejor puntuados</option>
+            </select>
+          </div>
+          <div className="chips" role="group" aria-label="Filtrar por estado">
+            {CHIPS.map(([k, t]) => (
+              <button key={k} className="chip" type="button" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <b>{cuenta(k)}</b></button>
+            ))}
+          </div>
+        </>
+      )}
       {cuerpo}
+      {lista && lista.length > 0 && (
+        <button type="button" className="btn fab" onClick={() => setAgregando(true)}>+ Agregar libro</button>
+      )}
 
       {seleccionado && (
         <DetalleLibro key={seleccionado.id} ejemplar={seleccionado} onCambio={reemplazar} onCerrar={() => setAbierto(null)}

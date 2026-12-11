@@ -29,6 +29,7 @@ const libro = (id: string, titulo: string): Ejemplar => ({
   notas: '', notas_vis: 'privado', vis: 'privado', vis_manual: false, enlaces: [], creado: '2026-01-01T00:00:00Z', actualizado: '2026-01-01T00:00:00Z',
 })
 const dune = libro('1', 'Dune')
+const frase = { id: 'f1', usuario_id: 'u1', ejemplar_id: '1', texto: 'Una frase', pagina: null, nota: '', enlace: null, vis: 'privado', creada: '2026-02-01T00:00:00Z', ejemplar: dune }
 
 async function montar(hash: string, libros: Ejemplar[] = [dune], p = perfil, frases: unknown[] = []) {
   window.location.hash = hash
@@ -50,7 +51,7 @@ beforeEach(() => {
 describe('Navegación: rutas', () => {
   it.each([
     ['#biblioteca', () => screen.findByLabelText('Buscar libros')],
-    ['#frases', () => screen.findByLabelText('Buscar frases')],
+    ['#frases', () => screen.findByRole('heading', { name: 'Todavía no guardaste frases' })],
     ['#resumen', () => screen.findByRole('heading', { name: /Meta/ })],
     ['#importar', () => screen.findByRole('heading', { name: 'Traer mi Bitácora anterior' })],
     ['#configuracion', () => screen.findByRole('heading', { name: 'Privacidad' })],
@@ -66,7 +67,7 @@ describe('Navegación: rutas', () => {
   })
 
   it('cambiar el hash cambia de vista y de ítem activo', async () => {
-    await montar('#biblioteca')
+    await montar('#biblioteca', [dune], perfil, [frase])
     await screen.findByLabelText('Buscar libros')
     act(() => { window.location.hash = '#frases' })
     expect(await screen.findByLabelText('Buscar frases')).toBeInTheDocument()
@@ -160,7 +161,7 @@ describe('Navegación: botón flotante', () => {
   })
 
   it('en Frases dice "+ Agregar frase" y abre el formulario', async () => {
-    await montar('#frases')
+    await montar('#frases', [dune], perfil, [frase])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: '+ Agregar frase' }))
     expect(await screen.findByRole('dialog', { name: 'Agregar frase' })).toBeInTheDocument()
@@ -168,13 +169,14 @@ describe('Navegación: botón flotante', () => {
   })
 
   it('en Frases sin libros lleva a Biblioteca y abre agregar libro', async () => {
+    // Sin libros no hay botón: el pedido solo llega por la URL (?agregar=1).
     await montar('#frases', [])
-    const u = userEvent.setup()
+    expect(screen.queryByRole('button', { name: '+ Agregar frase' })).not.toBeInTheDocument()
     const antes = window.history.length
-    await u.click(screen.getByRole('button', { name: '+ Agregar frase' }))
+    act(() => { window.location.hash = '#frases?agregar=1' })
     expect(await screen.findByRole('dialog', { name: 'Agregar libro' })).toBeInTheDocument()
     expect(window.location.hash).toBe('#biblioteca')
-    // Solo la entrada del clic: el pedido #frases?agregar=1 se reemplazó, Atrás no cae en una trampa.
+    // Solo la entrada del pedido: el #frases?agregar=1 se reemplazó #frases?agregar=1 se reemplazó, Atrás no cae en una trampa.
     expect(window.history.length).toBe(antes + 1)
   })
 
@@ -190,7 +192,7 @@ describe('Navegación: botón flotante', () => {
   })
 
   it('al volver de Resumen reaparece con el texto de la vista', async () => {
-    await montar('#resumen')
+    await montar('#resumen', [dune], perfil, [frase])
     act(() => { window.location.hash = '#frases' })
     expect(await screen.findByRole('button', { name: '+ Agregar frase' })).toBeInTheDocument()
   })

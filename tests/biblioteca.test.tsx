@@ -43,9 +43,9 @@ function ej(id: string, titulo: string, extra: Partial<Ejemplar> = {}, autor = '
 
 const dune = ej('1', 'Dune', { estado: 'leyendo', paginas: 200, pagina_actual: 50, genero: 'Ciencia ficción' }, 'Frank Herbert')
 const ficciones = ej('2', 'Ficciones', { estado: 'leido', puntaje: 4, paginas: 180 }, 'Borges')
-// El botón flotante (en App) pide agregar por la URL; la vista lo atiende.
+// El pedido por URL (?agregar=1) abre el formulario una vez cargada la lista, aunque esté vacía.
 async function pedirAgregar() {
-  await screen.findByLabelText('Buscar libros')
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
   act(() => { window.location.hash = '#biblioteca?agregar=1' })
   await screen.findByRole('dialog', { name: 'Agregar libro' })
 }
@@ -125,6 +125,59 @@ describe('Biblioteca: lista', () => {
     await abrir([dune])
     expect(await screen.findByText('pág. 50 de 200 · 25%')).toBeInTheDocument()
     expect(document.querySelector('.bar')).toBeInTheDocument()
+  })
+})
+
+describe('Biblioteca: controles solo con libros', () => {
+  const controles = () => ({
+    buscador: screen.queryByLabelText('Buscar libros'),
+    orden: screen.queryByLabelText('Ordenar'),
+    chips: screen.queryByRole('group', { name: 'Filtrar por estado' }),
+    fab: screen.queryByRole('button', { name: '+ Agregar libro' }),
+  })
+
+  it('vacía no muestra buscador, orden, chips ni botón flotante; sí «Agregar mi primer libro»', async () => {
+    await abrir([])
+    expect(await screen.findByRole('button', { name: 'Agregar mi primer libro' })).toBeInTheDocument()
+    expect(controles()).toEqual({ buscador: null, orden: null, chips: null, fab: null })
+  })
+
+  it('con un libro muestra los controles y el botón abre el formulario de agregar', async () => {
+    const u = await abrir([dune])
+    expect(await screen.findByLabelText('Buscar libros')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ordenar')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Filtrar por estado' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: '+ Agregar libro' }))
+    expect(await screen.findByRole('dialog', { name: 'Agregar libro' })).toBeInTheDocument()
+  })
+
+  it('mientras carga no hay controles ni botón flotante', async () => {
+    d.listarEjemplares.mockReturnValue(new Promise(() => {}))
+    render(<Biblioteca />)
+    expect(await screen.findByRole('status')).toHaveTextContent('Cargando tu biblioteca')
+    expect(controles()).toEqual({ buscador: null, orden: null, chips: null, fab: null })
+  })
+
+  it('si falla la carga no hay controles ni botón flotante', async () => {
+    d.listarEjemplares.mockRejectedValue(new Error('red'))
+    render(<Biblioteca />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar tu biblioteca')
+    expect(controles()).toEqual({ buscador: null, orden: null, chips: null, fab: null })
+  })
+
+  it('al eliminar el último libro desaparecen los controles y Deshacer los devuelve', async () => {
+    const restaurar = vi.fn().mockResolvedValue(undefined)
+    d.borrarEjemplar.mockResolvedValue(restaurar)
+    const u = await abrir([dune], 'Dune')
+    d.listarEjemplares.mockResolvedValue([dune])
+    await u.click(screen.getByRole('button', { name: 'Eliminar libro' }))
+    expect(await screen.findByText('Tu biblioteca está vacía')).toBeInTheDocument()
+    expect(controles()).toEqual({ buscador: null, orden: null, chips: null, fab: null })
+    await u.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(await screen.findByLabelText('Buscar libros')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ordenar')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Filtrar por estado' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Agregar libro' })).toBeInTheDocument()
   })
 })
 
