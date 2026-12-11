@@ -10,6 +10,7 @@ import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
 import Configuracion from './vistas/Configuracion'
 import Importar from './vistas/Importar'
+import MenuCuenta from './componentes/MenuCuenta'
 
 const ICONOS: Record<'biblioteca' | 'frases' | 'resumen', string> = {
   biblioteca: 'M5 4v16M10 4v16M14.5 5l4.5 14.5',
@@ -18,18 +19,12 @@ const ICONOS: Record<'biblioteca' | 'frases' | 'resumen', string> = {
 }
 const SECCIONES: [keyof typeof ICONOS, string][] = [['biblioteca', 'Biblioteca'], ['frases', 'Frases'], ['resumen', 'Resumen']]
 
-function iniciales(nombre: string | undefined): string {
-  const letras = (nombre ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => [...p][0].toUpperCase())
-  return letras.join('') || '?'
-}
-
 export default function App() {
   const { usuario, cargando } = useSesion()
   const { vista: vistaRuta } = useRuta()
   const [perfil, setPerfil] = useState<PerfilT | null | undefined>(undefined)
   const [falloPerfil, setFalloPerfil] = useState(false)
   const idUsuario = usuario?.id
-  const [fotoRota, setFotoRota] = useState<string | null>(null) // la URL que falló; si cambia la foto se vuelve a intentar
 
   useEffect(() => {
     setPerfil(undefined)
@@ -79,10 +74,7 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <a className="me" href="#configuracion" aria-label="Mi perfil" aria-current={vista === 'configuracion' ? 'page' : undefined}>
-            {perfil?.foto_url && perfil.foto_url !== fotoRota ? <img src={perfil.foto_url} alt="" onError={() => setFotoRota(perfil.foto_url)} /> : <span aria-hidden="true">{iniciales(perfil?.nombre)}</span>}
-          </a>
-          <button type="button" className="btn text" onClick={() => cliente.auth.signOut()}>Salir</button>
+          <MenuCuenta foto={perfil?.foto_url ?? null} nombre={perfil?.nombre} activo={vista === 'configuracion'} onSalir={() => { cliente.auth.signOut() }} />
         </div>
       </header>
       <main>

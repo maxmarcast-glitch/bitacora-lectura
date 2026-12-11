@@ -84,21 +84,30 @@ describe('Navegación: barra y avatar', () => {
     expect(within(nav).getByRole('link', { name: 'Resumen' })).toHaveAttribute('href', '#resumen')
   })
 
-  it('el avatar usa las iniciales si no hay foto y lleva a #configuracion', async () => {
+  it('el avatar usa las iniciales si no hay foto y abre el menú con Configuración', async () => {
     await montar('#biblioteca')
-    const av = screen.getByRole('link', { name: 'Mi perfil' })
-    expect(av).toHaveAttribute('href', '#configuracion')
+    const av = screen.getByRole('button', { name: 'Tu cuenta' })
     expect(av).toHaveTextContent('AP')
+    await userEvent.setup().click(av)
+    expect(screen.getByRole('menuitem', { name: 'Configuración' })).toHaveAttribute('href', '#configuracion')
+  })
+
+  it('Salir solo está dentro del menú y cierra la sesión', async () => {
+    await montar('#biblioteca')
+    expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Tu cuenta' }))
+    await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Salir' }))
+    expect(signOut).toHaveBeenCalled()
   })
 
   it('el avatar muestra la foto del perfil', async () => {
     await montar('#biblioteca', [dune], { ...perfil, foto_url: 'https://x.test/a.jpg' })
-    expect(within(screen.getByRole('link', { name: 'Mi perfil' })).getByRole('presentation', { hidden: true })).toHaveAttribute('src', 'https://x.test/a.jpg')
+    expect(within(screen.getByRole('button', { name: 'Tu cuenta' })).getByRole('presentation', { hidden: true })).toHaveAttribute('src', 'https://x.test/a.jpg')
   })
 
   it('si la foto no carga vuelve a las iniciales, y reintenta si cambia la URL', async () => {
     await montar('#biblioteca', [dune], { ...perfil, foto_url: 'https://x.test/rota.jpg' })
-    const av = screen.getByRole('link', { name: 'Mi perfil' })
+    const av = screen.getByRole('button', { name: 'Tu cuenta' })
     fireEvent.error(within(av).getByRole('presentation', { hidden: true }))
     expect(av).toHaveTextContent('AP')
     expect(av.querySelector('img')).toBeNull()
@@ -106,7 +115,7 @@ describe('Navegación: barra y avatar', () => {
 
   it('en #configuracion el avatar es el ítem actual', async () => {
     await montar('#configuracion')
-    expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Tu cuenta' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'Biblioteca' })).not.toHaveAttribute('aria-current')
   })
 })
@@ -164,7 +173,7 @@ describe('Navegación: botón flotante', () => {
     await montar('#resumen')
     expect(screen.queryByRole('button', { name: /^\+ Agregar/ })).not.toBeInTheDocument()
     act(() => { window.location.hash = '#configuracion' })
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('aria-current', 'page'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tu cuenta' })).toHaveAttribute('aria-current', 'page'))
     expect(screen.queryByRole('button', { name: /^\+ Agregar/ })).not.toBeInTheDocument()
     act(() => { window.location.hash = '#importar' })
     await screen.findByRole('heading', { name: 'Traer mi Bitácora anterior' })
