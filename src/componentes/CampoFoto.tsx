@@ -59,11 +59,12 @@ export default function CampoFoto({ etiqueta, tipo, url, alt, onSubida, onOcupad
         ? <img className={clase} src={url} alt={alt} />
         : <div className={`${clase} foto-vacia`} aria-hidden="true" />}
       <label className="visually-hidden">{etiqueta}
-        <input ref={inputRef} type="file" accept="image/*" disabled={subiendo} onChange={elegir} />
+        <input ref={inputRef} tabIndex={-1} type="file" accept="image/*" disabled={subiendo} onChange={elegir} />
       </label>
       <button type="button" className="btn tonal" disabled={subiendo} onClick={() => inputRef.current?.click()}>
         {subiendo ? 'Subiendo…' : url ? 'Cambiar foto' : 'Elegir foto'}
       </button>
+      <span role="status" className="visually-hidden">{subiendo ? 'Subiendo la foto…' : ''}</span>
       <Toast aviso={aviso} onCerrar={() => setAviso(null)} />
     </div>
   )
