@@ -53,7 +53,7 @@ describe('Navegación: rutas', () => {
     ['#frases', () => screen.findByLabelText('Buscar frases')],
     ['#resumen', () => screen.findByRole('heading', { name: /Meta/ })],
     ['#importar', () => screen.findByRole('heading', { name: 'Traer mi Bitácora anterior' })],
-    ['#perfil', () => screen.findByRole('button', { name: /Guardar/ })],
+    ['#configuracion', () => screen.findByRole('heading', { name: 'Privacidad' })],
   ] as const)('%s muestra su vista', async (hash, buscar) => {
     await montar(hash)
     expect(await buscar()).toBeInTheDocument()
@@ -84,10 +84,10 @@ describe('Navegación: barra y avatar', () => {
     expect(within(nav).getByRole('link', { name: 'Resumen' })).toHaveAttribute('href', '#resumen')
   })
 
-  it('el avatar usa las iniciales si no hay foto y lleva a #perfil', async () => {
+  it('el avatar usa las iniciales si no hay foto y lleva a #configuracion', async () => {
     await montar('#biblioteca')
     const av = screen.getByRole('link', { name: 'Mi perfil' })
-    expect(av).toHaveAttribute('href', '#perfil')
+    expect(av).toHaveAttribute('href', '#configuracion')
     expect(av).toHaveTextContent('AP')
   })
 
@@ -104,10 +104,30 @@ describe('Navegación: barra y avatar', () => {
     expect(av.querySelector('img')).toBeNull()
   })
 
-  it('en #perfil el avatar es el ítem actual', async () => {
-    await montar('#perfil')
+  it('en #configuracion el avatar es el ítem actual', async () => {
+    await montar('#configuracion')
     expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'Biblioteca' })).not.toHaveAttribute('aria-current')
+  })
+})
+
+describe('Navegación: Configuración', () => {
+  it('#perfil con perfil hecho lleva a Configuración sin sumar historial', async () => {
+    window.location.hash = '#perfil' // la entrada que trae el enlace viejo
+    const antes = window.history.length
+    await montar('#perfil')
+    expect(await screen.findByRole('heading', { name: 'Tu perfil' })).toBeInTheDocument()
+    expect(window.location.hash).toBe('#configuracion')
+    expect(window.history.length).toBe(antes)
+  })
+
+  it('sin perfil se ve Contanos quién sos aunque la URL diga #configuracion', async () => {
+    window.location.hash = '#configuracion'
+    sesion = { usuario: { id: 'u1', email: 'ana@mail.com' }, cargando: false }
+    d.obtenerPerfil.mockResolvedValue(null)
+    render(<App />)
+    expect(await screen.findByText('Contanos quién sos')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Privacidad' })).not.toBeInTheDocument()
   })
 })
 
@@ -140,10 +160,10 @@ describe('Navegación: botón flotante', () => {
     expect(window.history.length).toBe(antes + 1)
   })
 
-  it('se oculta en Resumen, Perfil e Importar', async () => {
+  it('se oculta en Resumen, Configuración e Importar', async () => {
     await montar('#resumen')
     expect(screen.queryByRole('button', { name: /^\+ Agregar/ })).not.toBeInTheDocument()
-    act(() => { window.location.hash = '#perfil' })
+    act(() => { window.location.hash = '#configuracion' })
     await waitFor(() => expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('aria-current', 'page'))
     expect(screen.queryByRole('button', { name: /^\+ Agregar/ })).not.toBeInTheDocument()
     act(() => { window.location.hash = '#importar' })

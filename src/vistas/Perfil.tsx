@@ -2,16 +2,10 @@ import { useState, type FormEvent } from 'react'
 import CampoFoto from '../componentes/CampoFoto'
 import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
 import { guardarPerfil } from '../lib/datos'
+import { ETIQUETAS_VIS, VIS_INICIAL } from '../lib/privacidad'
 import type { Perfil as PerfilT, Visibilidad } from '../lib/tipos'
 
 type VisDefaults = PerfilT['vis_defaults']
-
-const VIS_INICIAL: VisDefaults = { porleer: 'privado', leyendo: 'amigos', leido: 'amigos', abandonado: 'privado', frases: 'privado', notas: 'privado' }
-
-const ETIQUETAS: [keyof VisDefaults, string][] = [
-  ['porleer', 'Por leer'], ['leyendo', 'Leyendo'], ['leido', 'Leído'],
-  ['abandonado', 'Abandonado'], ['frases', 'Frases'], ['notas', 'Notas'],
-]
 
 interface Props { perfil: PerfilT | null; onGuardado: (p: PerfilT) => void }
 
@@ -57,7 +51,7 @@ export default function Perfil({ perfil, onGuardado }: Props) {
       <span id="bio-cuenta" className="err" style={{ color: 'var(--muted)' }}>{bio.length}/160</span>
       <h3>¿Quién puede ver cada cosa por defecto?</h3>
       <div className="row">
-        {ETIQUETAS.map(([k, texto]) => (
+        {ETIQUETAS_VIS.map(([k, texto]) => (
           <SelectorVisibilidad key={k} etiqueta={texto} valor={vis[k]} onCambio={cambiarVis(k)} />
         ))}
       </div>

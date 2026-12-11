@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-export type Vista = 'biblioteca' | 'frases' | 'resumen' | 'perfil' | 'importar'
-const VISTAS: Vista[] = ['biblioteca', 'frases', 'resumen', 'perfil', 'importar']
+export type Vista = 'biblioteca' | 'frases' | 'resumen' | 'perfil' | 'configuracion' | 'importar'
+const VISTAS: Vista[] = ['biblioteca', 'frases', 'resumen', 'perfil', 'configuracion', 'importar']
 
 export interface Ruta { vista: Vista; params: URLSearchParams }
 

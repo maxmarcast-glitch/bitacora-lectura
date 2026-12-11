@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { hashAgregar, useRuta } from './lib/ruta'
+import { hashAgregar, redirigir, useRuta } from './lib/ruta'
 import { cliente, useSesion } from './lib/cliente'
 import { obtenerPerfil } from './lib/datos'
 import type { Perfil as PerfilT } from './lib/tipos'
@@ -8,6 +8,7 @@ import Biblioteca from './vistas/Biblioteca'
 import Frases from './vistas/Frases'
 import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
+import Configuracion from './vistas/Configuracion'
 import Importar from './vistas/Importar'
 
 const ICONOS: Record<'biblioteca' | 'frases' | 'resumen', string> = {
@@ -45,6 +46,12 @@ export default function App() {
     return () => { vigente = false }
   }, [idUsuario])
 
+  // Los enlaces viejos a #perfil llevan a Configuración (sin sumar una entrada al historial).
+  const redirigirPerfil = !!perfil && vistaRuta === 'perfil'
+  useEffect(() => {
+    if (redirigirPerfil) redirigir('#configuracion')
+  }, [redirigirPerfil])
+
   if (cargando) return <main><p role="status">Cargando…</p></main>
   if (!usuario) return <Ingreso />
   if (falloPerfil) return <main><p className="err" role="alert">No pudimos cargar tu perfil. Recargá la página</p></main>
@@ -72,17 +79,18 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <a className="me" href="#perfil" aria-label="Mi perfil" aria-current={vista === 'perfil' ? 'page' : undefined}>
+          <a className="me" href="#configuracion" aria-label="Mi perfil" aria-current={vista === 'configuracion' ? 'page' : undefined}>
             {perfil?.foto_url && perfil.foto_url !== fotoRota ? <img src={perfil.foto_url} alt="" onError={() => setFotoRota(perfil.foto_url)} /> : <span aria-hidden="true">{iniciales(perfil?.nombre)}</span>}
           </a>
           <button type="button" className="btn text" onClick={() => cliente.auth.signOut()}>Salir</button>
         </div>
       </header>
       <main>
-        {vista === 'perfil' ? <Perfil perfil={perfil} onGuardado={guardado} />
-          : vista === 'frases' ? <Frases />
-            : vista === 'resumen' ? <Resumen />
-              : vista === 'importar' ? <Importar /> : <Biblioteca visNotas={perfil?.vis_defaults?.notas} />}
+        {vista === 'perfil' && perfil === null ? <Perfil perfil={perfil} onGuardado={guardado} />
+          : (vista === 'configuracion' || vista === 'perfil') && perfil ? <Configuracion perfil={perfil} onGuardado={setPerfil} />
+            : vista === 'frases' ? <Frases />
+              : vista === 'resumen' ? <Resumen />
+                : vista === 'importar' ? <Importar /> : <Biblioteca visNotas={perfil?.vis_defaults?.notas} />}
       </main>
       {agregable && (
         <button type="button" className="btn fab" onClick={() => { window.location.hash = hashAgregar(vista) }}>
