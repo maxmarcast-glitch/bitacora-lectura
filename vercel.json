@@ -1,5 +1,7 @@
 {
-  "rewrites": [{ "source": "/((?!api/|assets/|.*\\..*).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/auth/:path*", "destination": "https://ep-jolly-dawn-benw8akq.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth/:path*" },
+    { "source": "/((?!api/|auth/|assets/|.*\\..*).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",
