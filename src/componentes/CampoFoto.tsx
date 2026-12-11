@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { FotoIlegible, FotoPesada, SinLugarParaFotos, subirFoto, type TipoFoto } from '../lib/fotos'
 import Toast, { type AvisoToast } from './Toast'
 
@@ -18,6 +18,7 @@ interface Props {
 export default function CampoFoto({ etiqueta, tipo, url, alt, onSubida, onOcupado }: Props) {
   const [subiendo, setSubiendo] = useState(false)
   const [aviso, setAviso] = useState<AvisoToast | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!aviso) return
@@ -50,13 +51,19 @@ export default function CampoFoto({ etiqueta, tipo, url, alt, onSubida, onOcupad
     }
   }
 
+  const clase = tipo === 'tapa' ? 'tapa big' : 'avatar'
+
   return (
     <div className="foto-campo">
-      {url && <img className={tipo === 'tapa' ? 'tapa big' : 'avatar'} src={url} alt={alt} />}
-      <label>{etiqueta}
-        <input className="field" type="file" accept="image/*" disabled={subiendo} onChange={elegir} />
+      {url
+        ? <img className={clase} src={url} alt={alt} />
+        : <div className={`${clase} foto-vacia`} aria-hidden="true" />}
+      <label className="visually-hidden">{etiqueta}
+        <input ref={inputRef} type="file" accept="image/*" disabled={subiendo} onChange={elegir} />
       </label>
-      {subiendo && <span role="status">Subiendo la foto…</span>}
+      <button type="button" className="btn tonal" disabled={subiendo} onClick={() => inputRef.current?.click()}>
+        {subiendo ? 'Subiendo…' : url ? 'Cambiar foto' : 'Elegir foto'}
+      </button>
       <Toast aviso={aviso} onCerrar={() => setAviso(null)} />
     </div>
   )

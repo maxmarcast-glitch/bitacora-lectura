@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
@@ -18,6 +18,8 @@ vi.mock('../src/lib/busqueda', () => ({ buscarLibros: vi.fn().mockResolvedValue(
 
 import FormLibro from '../src/vistas/FormLibro'
 import Perfil from '../src/vistas/Perfil'
+import Configuracion from '../src/vistas/Configuracion'
+import CampoFoto from '../src/componentes/CampoFoto'
 import type { Ejemplar, Perfil as PerfilT } from '../src/lib/tipos'
 
 const foto = () => new File(['x'], 'tapa.heic', { type: 'image/heic' })
@@ -149,5 +151,71 @@ describe('Perfil: foto', () => {
     await u.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(d.guardarPerfil).toHaveBeenCalled())
     expect(d.guardarPerfil.mock.calls[0][0]).not.toHaveProperty('foto_url')
+  })
+})
+
+describe('CampoFoto: botón propio y vista previa', () => {
+  const montar = (url: string | null, tipo: 'perfil' | 'tapa' = 'perfil') =>
+    render(<CampoFoto etiqueta="Foto de perfil" tipo={tipo} url={url} alt="Tu foto" onSubida={() => {}} />)
+
+  it('sin foto: botón "Elegir foto" y círculo vacío aria-hidden para perfil', () => {
+    const { container } = montar(null)
+    expect(screen.getByRole('button', { name: 'Elegir foto' })).toHaveClass('btn', 'tonal')
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    const vacio = container.querySelector('.foto-vacia')
+    expect(vacio).toHaveAttribute('aria-hidden', 'true')
+    expect(vacio).toHaveClass('avatar')
+  })
+
+  it('sin foto, tipo tapa: rectángulo de tapa vacío aria-hidden', () => {
+    const { container } = montar(null, 'tapa')
+    const vacio = container.querySelector('.foto-vacia')
+    expect(vacio).toHaveAttribute('aria-hidden', 'true')
+    expect(vacio).toHaveClass('tapa', 'big')
+  })
+
+  it('con foto: muestra la imagen y el botón "Cambiar foto"', () => {
+    const { container } = montar('https://s.test/a.webp')
+    expect(screen.getByAltText('Tu foto')).toHaveAttribute('src', 'https://s.test/a.webp')
+    expect(screen.getByRole('button', { name: 'Cambiar foto' })).toBeInTheDocument()
+    expect(container.querySelector('.foto-vacia')).toBeNull()
+  })
+
+  it('el input sigue etiquetado pero visualmente oculto, y el botón abre el selector', async () => {
+    const u = userEvent.setup()
+    montar(null)
+    const input = screen.getByLabelText('Foto de perfil')
+    expect(input.closest('label')).toHaveClass('visually-hidden')
+    const espia = vi.spyOn(input, 'click')
+    await u.click(screen.getByRole('button', { name: 'Elegir foto' }))
+    expect(espia).toHaveBeenCalled()
+  })
+
+  it('durante la subida el botón dice "Subiendo…" y está desactivado; después vuelve', async () => {
+    let resolver!: (url: string) => void
+    f.subirFoto.mockReturnValue(new Promise<string>((r) => { resolver = r }))
+    const u = userEvent.setup()
+    montar('https://s.test/a.webp')
+    await u.upload(screen.getByLabelText('Foto de perfil'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }))
+    expect(await screen.findByRole('button', { name: 'Subiendo…' })).toBeDisabled()
+    resolver('https://s.test/b.webp')
+    expect(await screen.findByRole('button', { name: 'Cambiar foto' })).toBeEnabled()
+  })
+})
+
+describe('Configuración: foto', () => {
+  it('Review Focus 5: mientras sube la foto, Guardar de Tu perfil está desactivado', async () => {
+    let resolver!: (url: string) => void
+    f.subirFoto.mockReturnValue(new Promise<string>((r) => { resolver = r }))
+    const perfil = { id: 'u', nombre: 'Ana', foto_url: null, bio: '', meta_anual: 0, vis_defaults: {} } as unknown as PerfilT
+    const u = userEvent.setup()
+    render(<Configuracion perfil={perfil} onGuardado={() => {}} />)
+    const guardar = () => within(screen.getByRole('form', { name: 'Tu perfil' })).getByRole('button', { name: 'Guardar' })
+    expect(guardar()).toBeEnabled()
+    await u.upload(screen.getByLabelText('Foto de perfil'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }))
+    expect(await screen.findByRole('button', { name: 'Subiendo…' })).toBeDisabled()
+    expect(guardar()).toBeDisabled()
+    resolver('https://s.test/p.webp')
+    await waitFor(() => expect(guardar()).toBeEnabled())
   })
 })

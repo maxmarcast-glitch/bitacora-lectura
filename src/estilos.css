@@ -165,3 +165,5 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .dlg .back{align-self:flex-start}
 .avatar{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--surface-2);display:block;margin-bottom:6px}
 .foto-campo{margin-bottom:10px}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.foto-vacia{border:2px dashed var(--line);box-sizing:border-box}
