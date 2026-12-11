@@ -21,6 +21,13 @@ export default function MenuCuenta({ foto, nombre, activo, onSalir }: Props) {
 
   const items = () => Array.from(raiz.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
 
+  // Cierra el menú; si el foco estaba adentro (el ítem se desmonta) vuelve al botón.
+  const cerrar = (devolverFoco = false) => {
+    const dentro = !!raiz.current?.contains(document.activeElement) && document.activeElement !== boton.current
+    setAbierto(false)
+    if (devolverFoco || dentro) boton.current?.focus()
+  }
+
   useEffect(() => {
     if (abierto) items()[0]?.focus()
   }, [abierto])
@@ -30,12 +37,12 @@ export default function MenuCuenta({ foto, nombre, activo, onSalir }: Props) {
     const afuera = (e: PointerEvent) => {
       if (!raiz.current?.contains(e.target as Node)) setAbierto(false)
     }
-    const cerrar = () => setAbierto(false)
+    const alCambiarHash = () => cerrar()
     document.addEventListener('pointerdown', afuera)
-    window.addEventListener('hashchange', cerrar)
+    window.addEventListener('hashchange', alCambiarHash)
     return () => {
       document.removeEventListener('pointerdown', afuera)
-      window.removeEventListener('hashchange', cerrar)
+      window.removeEventListener('hashchange', alCambiarHash)
     }
   }, [abierto])
 
@@ -43,8 +50,7 @@ export default function MenuCuenta({ foto, nombre, activo, onSalir }: Props) {
     if (!abierto) return
     if (e.key === 'Escape') {
       e.preventDefault()
-      setAbierto(false)
-      boton.current?.focus()
+      cerrar(true)
       return
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -71,7 +77,7 @@ export default function MenuCuenta({ foto, nombre, activo, onSalir }: Props) {
       </button>
       {abierto && (
         <div className="menu" role="menu" aria-label="Tu cuenta">
-          <a role="menuitem" href="#configuracion" onClick={() => setAbierto(false)}>Configuración</a>
+          <a role="menuitem" href="#configuracion" onClick={() => cerrar(true)}>Configuración</a>
           <button type="button" role="menuitem" onClick={() => { setAbierto(false); onSalir() }}>Salir</button>
         </div>
       )}

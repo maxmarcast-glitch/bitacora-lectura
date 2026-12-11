@@ -92,6 +92,15 @@ describe('Navegación: barra y avatar', () => {
     expect(screen.getByRole('menuitem', { name: 'Configuración' })).toHaveAttribute('href', '#configuracion')
   })
 
+  it('el menú se cierra al cambiar el hash de verdad', async () => {
+    await montar('#biblioteca')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Tu cuenta' }))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    act(() => { window.location.hash = '#frases' })
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Tu cuenta' })).toHaveFocus()
+  })
+
   it('Salir solo está dentro del menú y cierra la sesión', async () => {
     await montar('#biblioteca')
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()

@@ -33,6 +33,7 @@ describe('MenuCuenta', () => {
     await u.click(link)
     expect(window.location.hash).toBe('#configuracion')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(boton()).toHaveFocus()
   })
 
   it('Salir llama a onSalir y cierra el menú', async () => {
@@ -74,8 +75,10 @@ describe('MenuCuenta', () => {
   it('se cierra al cambiar el hash', async () => {
     const { u } = montar()
     await u.click(boton())
+    expect(screen.getByRole('menuitem', { name: 'Configuración' })).toHaveFocus()
     act(() => { window.dispatchEvent(new HashChangeEvent('hashchange')) })
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(boton()).toHaveFocus()
   })
 
   it('marca aria-current cuando Configuración es la vista activa', () => {
@@ -83,9 +86,14 @@ describe('MenuCuenta', () => {
     expect(boton()).toHaveAttribute('aria-current', 'page')
   })
 
-  it('sin foto muestra las iniciales; con foto, la imagen', () => {
+  it('sin foto muestra las iniciales', () => {
     montar()
     expect(boton()).toHaveTextContent('AP')
+  })
+
+  it('con foto muestra la imagen', () => {
+    montar({ foto: 'https://x.test/a.jpg' })
+    expect(boton().querySelector('img')).toHaveAttribute('src', 'https://x.test/a.jpg')
   })
 
   it('si la foto no carga vuelve a las iniciales, y reintenta si cambia la URL', () => {
