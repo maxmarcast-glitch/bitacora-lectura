@@ -3,12 +3,8 @@ import { BetterAuthReactAdapter } from '@neondatabase/neon-js/auth/react/adapter
 
 const urls = defaultDeriveNeonUrls(import.meta.env.VITE_NEON_DATABASE_URL)
 
-// En producción las cuentas pasan por /auth de la propia app (vercel.json lo reenvía a Neon):
-// así la cookie de sesión es del mismo sitio y Safari, Brave o el modo incógnito no la bloquean.
-const urlAuth = import.meta.env.PROD && typeof window !== 'undefined' ? `${window.location.origin}/auth` : urls.auth
-
 export const cliente = createClient({
-  auth: { url: urlAuth, adapter: BetterAuthReactAdapter() },
+  auth: { url: urls.auth, adapter: BetterAuthReactAdapter() },
   dataApi: { url: urls.dataApi },
 })
 
