@@ -79,7 +79,7 @@ export default function Ingreso() {
         <div className="actions">
           <button type="button" className="btn text" onClick={cambiarModo}>{creando ? 'Ya tengo cuenta' : 'Crear cuenta'}</button>
           <span className="spacer" />
-          <button type="submit" className="btn" disabled={enviando}>{creando ? 'Crear mi cuenta' : 'Entrar'}</button>
+          <button type="submit" className="btn" disabled={enviando}>{enviando ? (creando ? 'Creando tu cuenta…' : 'Entrando…') : (creando ? 'Crear mi cuenta' : 'Entrar')}</button>
         </div>
         {import.meta.env.VITE_GOOGLE_HABILITADO === 'true' && (
           <button type="button" className="btn tonal" onClick={() => void entrarConGoogle()}>

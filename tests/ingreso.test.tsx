@@ -51,6 +51,21 @@ describe('Ingreso', () => {
     expect(signUpEmail).toHaveBeenCalledWith({ name: 'Ana', email: 'ana@mail.com', password: 'secreta123' })
   })
 
+  it('mientras crea la cuenta el botón avisa que está trabajando', async () => {
+    let terminar: (v: unknown) => void = () => {}
+    signUpEmail.mockReturnValue(new Promise((r) => { terminar = r }))
+    const u = userEvent.setup()
+    render(<Ingreso />)
+    await u.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    await u.type(screen.getByLabelText('Nombre'), 'Ana')
+    await u.type(screen.getByLabelText('Mail'), 'ana@mail.com')
+    await u.type(screen.getByLabelText('Contraseña'), 'secreta123')
+    await u.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    expect(screen.getByRole('button', { name: 'Creando tu cuenta…' })).toBeDisabled()
+    terminar({ data: {}, error: null })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Crear mi cuenta' })).toBeEnabled())
+  })
+
   it('rechaza contraseñas de menos de 8 caracteres sin llamar al servicio', async () => {
     const u = userEvent.setup()
     render(<Ingreso />)
