@@ -71,9 +71,8 @@ borrar la cuenta y mandar mails.
 
 ## Cuidados al construir
 
-- **La biblioteca propia tiene que filtrar por dueño.** Hoy algunas consultas confían en que la base solo
-  devuelve lo tuyo. Con amigos eso deja de ser cierto: sin el filtro, sus libros aparecerían mezclados con los tuyos
-  en Biblioteca, Frases, Resumen y al importar.
+- **Lo propio y lo ajeno no se mezclan.** Biblioteca y Frases ya filtran por dueño y tiene que seguir así (con una
+  prueba que lo fije). Las consultas por id no filtran: un libro ajeno se abre siempre en la vista de solo lectura.
 - **Los perfiles hoy exponen de más:** cualquiera con cuenta puede leer la meta anual y los ajustes de privacidad de
   otro. Se separa lo público de lo privado.
 - Aceptar, rechazar y bloquear pasan por funciones de la base, para que nadie pueda aceptarse a sí mismo.
