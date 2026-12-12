@@ -192,3 +192,8 @@ nav.tabs a{position:relative}
 .opciones{border:0;margin:0;padding:0;display:grid;gap:2px}
 .opciones legend{padding:0 0 4px;font-weight:600}
 .dlg .opciones label{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:1rem;font-weight:400}
+.persona-dato{flex:1 1 160px;min-width:0;display:flex;gap:12px;align-items:center;overflow-wrap:anywhere}
+.reporte{padding:8px 0;border-top:1px solid var(--line);display:grid;gap:4px;overflow-wrap:anywhere}
+.reporte p{margin:0;white-space:pre-wrap}
+.reporte a{color:var(--primary);font-weight:700}
+.titulo-vista{font-family:var(--f-display);font-size:1.4rem;margin:0 0 12px}

@@ -5,12 +5,13 @@ import Toast, { type AvisoToast } from '../componentes/Toast'
 import { guardarPerfil } from '../lib/datos'
 import { ETIQUETAS_VIS, VIS_INICIAL } from '../lib/privacidad'
 import type { Perfil, Visibilidad } from '../lib/tipos'
+import ConfigAmigos from './ConfigAmigos'
 
 type VisDefaults = Perfil['vis_defaults']
 
 interface Props { perfil: Perfil; onGuardado: (p: Perfil) => void }
 
-const EXPLICACION = 'Solo yo: nadie más lo ve. Amigos: solo la gente que aceptes como amiga (llega con la próxima versión). Todos: cualquier persona con cuenta.'
+const EXPLICACION = 'Solo yo: nadie más lo ve. Amigos: solo la gente que aceptes como amiga. Todos: cualquier persona con cuenta.'
 
 // Cada sección se guarda sola y manda únicamente sus campos, así una no pisa los cambios sin guardar de la otra.
 export default function Configuracion({ perfil, onGuardado }: Props) {
@@ -69,6 +70,7 @@ export default function Configuracion({ perfil, onGuardado }: Props) {
 
   return (
     <>
+      <h2 className="titulo-vista">Configuración</h2>
       <form className="dlg panel" aria-labelledby="cfg-perfil" onSubmit={guardarMiPerfil} noValidate>
         <h2 id="cfg-perfil">Tu perfil</h2>
         <CampoFoto etiqueta="Foto de perfil" tipo="perfil" url={foto} alt="Tu foto de perfil" onSubida={(u) => { setFoto(u); setFotoNueva(true) }} onOcupado={setSubiendoFoto} />
@@ -98,6 +100,7 @@ export default function Configuracion({ perfil, onGuardado }: Props) {
           <button type="submit" className="btn" disabled={guardandoVis}>Guardar</button>
         </div>
       </form>
+      <ConfigAmigos avisar={(mensaje, error) => setAviso({ mensaje, error })} />
       <Toast aviso={aviso} onCerrar={() => setAviso(null)} />
     </>
   )

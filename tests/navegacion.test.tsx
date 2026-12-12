@@ -16,7 +16,7 @@ vi.mock('../src/lib/cliente', () => ({
   useSesion: () => sesion,
 }))
 vi.mock('../src/lib/datos', () => d)
-const l = vi.hoisted(() => ({ CAMBIO_AMIGOS: 'bitacora:amigos', misLectores: vi.fn(), buscarLectores: vi.fn() }))
+const l = vi.hoisted(() => ({ CAMBIO_AMIGOS: 'bitacora:amigos', misLectores: vi.fn(), buscarLectores: vi.fn(), misBloqueados: async () => [], reportesAdmin: async () => [] }))
 vi.mock('../src/lib/lectores', () => l)
 vi.mock('../src/lib/busqueda', () => ({ buscarLibros: vi.fn() }))
 

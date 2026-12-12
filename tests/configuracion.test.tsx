@@ -8,6 +8,9 @@ vi.mock('../src/lib/datos', () => ({
   guardarPerfil: (...a: unknown[]) => (fallar ? Promise.reject(new Error('x')) : guardarPerfil(...a)),
 }))
 
+const nada = vi.fn()
+vi.mock('../src/lib/lectores', () => ({ misLectores: () => nada(), misBloqueados: () => nada(), reportesAdmin: () => nada(), quitarAmistad: vi.fn(), desbloquear: vi.fn() }))
+
 import Configuracion from '../src/vistas/Configuracion'
 import type { Perfil } from '../src/lib/tipos'
 
@@ -17,16 +20,26 @@ beforeEach(() => {
   guardarPerfil.mockReset()
   guardarPerfil.mockImplementation(async (p: Partial<Perfil>) => ({ ...perfil, ...p }))
   fallar = false
+  nada.mockReset().mockResolvedValue([])
 })
 
 const seccion = (nombre: string) => screen.getByRole('form', { name: nombre })
 
 describe('Configuracion', () => {
+  it('tiene título, y perfil y privacidad andan aunque fallen las listas de personas', async () => {
+    nada.mockRejectedValue(new Error('x'))
+    render(<Configuracion perfil={perfil} onGuardado={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(await screen.findByText('No pudimos cargar tus amigos. Recargá la página.')).toBeInTheDocument()
+    await userEvent.click(within(seccion('Privacidad')).getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Guardado')).toBeInTheDocument()
+  })
+
   it('muestra las secciones Tu perfil y Privacidad', () => {
     render(<Configuracion perfil={perfil} onGuardado={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Tu perfil' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Privacidad' })).toBeInTheDocument()
-    expect(screen.getByText('Solo yo: nadie más lo ve. Amigos: solo la gente que aceptes como amiga (llega con la próxima versión). Todos: cualquier persona con cuenta.')).toBeInTheDocument()
+    expect(screen.getByText('Solo yo: nadie más lo ve. Amigos: solo la gente que aceptes como amiga. Todos: cualquier persona con cuenta.')).toBeInTheDocument()
   })
 
   it('guardar Tu perfil manda solo nombre, bio y foto si cambió', async () => {
