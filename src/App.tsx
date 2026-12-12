@@ -8,6 +8,7 @@ import Ingreso from './vistas/Ingreso'
 import Biblioteca from './vistas/Biblioteca'
 import Frases from './vistas/Frases'
 import Amigos from './vistas/Amigos'
+import PerfilLector from './vistas/PerfilLector'
 import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
 import Configuracion from './vistas/Configuracion'
@@ -48,7 +49,7 @@ function usePedidos(activo: boolean): number {
 
 export default function App() {
   const { usuario, cargando } = useSesion()
-  const { vista: vistaRuta } = useRuta()
+  const { vista: vistaRuta, params } = useRuta()
   const [perfil, setPerfil] = useState<PerfilT | null | undefined>(undefined)
   const [falloPerfil, setFalloPerfil] = useState(false)
   const idUsuario = usuario?.id
@@ -111,6 +112,7 @@ export default function App() {
         {vista === 'perfil' && perfil === null ? <Perfil perfil={perfil} nombreSugerido={usuario.nombre} onGuardado={guardado} />
           : (vista === 'configuracion' || vista === 'perfil') && perfil ? <Configuracion perfil={perfil} onGuardado={setPerfil} />
             : vista === 'amigos' ? <Amigos />
+            : vista === 'lector' ? <PerfilLector id={params.get('id') ?? ''} miId={usuario.id} />
             : vista === 'frases' ? <Frases />
               : vista === 'resumen' ? <Resumen />
                 : vista === 'importar' ? <Importar /> : <Biblioteca visNotas={perfil?.vis_defaults?.notas} />}

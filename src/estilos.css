@@ -183,3 +183,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 nav.tabs a{position:relative}
 .cuantos{position:absolute;top:0;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:99px;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:720px){ .cuantos{right:calc(50% - 26px)} }
+.perfil-top{display:flex;gap:16px;align-items:flex-start}
+.perfil-top .persona-txt{flex:1;gap:6px}
+.perfil-top h2,.perfil-top p{margin:0}
+.perfil-lector>section{margin-bottom:20px}
+.menu button{min-height:44px;padding:8px 14px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-weight:600;text-align:left;cursor:pointer}
+.menu button:hover{background:var(--primary-soft)}
+.opciones{border:0;margin:0;padding:0;display:grid;gap:2px}
+.opciones legend{padding:0 0 4px;font-weight:600}
+.dlg .opciones label{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:1rem;font-weight:400}
