@@ -34,10 +34,10 @@ async function amigar(a: Usuario, b: Usuario) {
   expect(await responder(b, a, true)).toBe('amigo');
 }
 
+// Una sola conexión para todo el archivo: abrir una por consulta hacía lenta la limpieza.
+let conexion: Client;
 async function sql<T = Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<T[]> {
-  const c = new Client(env.DATABASE_URL_DEV);
-  await c.connect();
-  try { return (await c.query(texto, valores)).rows as T[]; } finally { await c.end(); }
+  return (await conexion.query(texto, valores)).rows as T[];
 }
 
 // Un ejemplar con su frase y su nota, los tres con la misma visibilidad.
@@ -64,6 +64,8 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeou
 
   // Neon limita las altas seguidas (429): cuatro cuentas para todo el archivo, limpias antes de cada prueba.
   beforeAll(async () => {
+    conexion = new Client(env.DATABASE_URL_DEV);
+    await conexion.connect();
     [A, B, C, D] = await Promise.all([persona(`José ${marca}`), persona(`Bea ${marca}`), persona(`Caro ${marca}`), persona(`Dani ${marca}`)]);
   }, 40_000);
   afterEach(async () => {
@@ -72,7 +74,8 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeou
     await sql('delete from public.amistades where a = any($1) or b = any($1)', [ids]);
     await sql('delete from public.bloqueos where quien = any($1)', [ids]);
     await sql('delete from public.reportes where de = any($1)', [ids]);
-  });
+  }, 40_000);
+  afterAll(() => conexion.end());
 
   it('pedir y aceptar: cada uno ve la relación correcta', async () => {
     expect(await relacion(A, B)).toBe('ninguna');
