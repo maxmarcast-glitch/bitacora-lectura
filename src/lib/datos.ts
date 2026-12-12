@@ -54,7 +54,11 @@ async function leerEjemplar(id: string): Promise<Ejemplar> {
 }
 
 export async function listarEjemplares(): Promise<Ejemplar[]> {
-  const id = await idUsuario()
+  return ejemplaresDe(await idUsuario())
+}
+
+// Los de cualquier persona: la base devuelve solo los que puedo ver.
+export async function ejemplaresDe(id: string): Promise<Ejemplar[]> {
   const { data, error } = await cliente.from('ejemplares').select(SELECT_EJEMPLAR).eq('usuario_id', id).order('actualizado', { ascending: false })
   if (error) throw error
   return (data as Record<string, unknown>[]).map(aEjemplar)
@@ -204,7 +208,10 @@ export interface DatosFrase {
 }
 
 export async function listarFrases(): Promise<FraseConEjemplar[]> {
-  const id = await idUsuario()
+  return frasesDe(await idUsuario())
+}
+
+export async function frasesDe(id: string): Promise<FraseConEjemplar[]> {
   const { data, error } = await cliente.from('frases')
     .select('*, ejemplar:ejemplares(*, libro:libros(*), notas(texto,vis))')
     .eq('usuario_id', id).order('creada', { ascending: false })

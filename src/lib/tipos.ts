@@ -7,3 +7,8 @@ export interface Ejemplar { id: string; usuario_id: string; libro_id: string; li
 export interface Frase { id: string; usuario_id: string; ejemplar_id: string; texto: string; pagina: number | null; nota: string; enlace: Enlace | null; vis: Visibilidad; creada: string }
 export interface Perfil { id: string; nombre: string; foto_url: string | null; bio: string; meta_anual: number; vis_defaults: Record<Estado | 'frases' | 'notas', Visibilidad> }
 export interface CandidatoLibro { fuente: Exclude<Fuente, 'manual'>; fuente_id: string; isbn: string | null; titulo: string; autor: string; paginas: number | null; tapa_url: string | null; sinopsis: string | null }
+export type Relacion = 'ninguna' | 'enviada' | 'recibida' | 'amigo'
+export interface Lector { id: string; nombre: string; foto_url: string | null; bio: string; relacion: Relacion; leyendo: string[] }
+export type Bloqueado = Pick<Lector, 'id' | 'nombre' | 'foto_url'>
+export type MotivoReporte = 'spam' | 'ofensivo' | 'suplantacion' | 'otro'
+export interface Reporte { id: string; creado: string; motivo: MotivoReporte; texto: string; de_nombre: string; sobre_id: string; sobre_nombre: string }
