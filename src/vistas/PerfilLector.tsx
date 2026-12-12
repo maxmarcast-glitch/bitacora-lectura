@@ -24,6 +24,7 @@ function Contenido({ id, miId }: Props) {
   const soyYo = id === miId
   const [datos, setDatos] = useState<Datos | null | undefined>(id ? undefined : null) // null: no existe o no se puede ver
   const [fallo, setFallo] = useState(false)
+  const [releyendo, setReleyendo] = useState(false) // cambió la relación: lo compartido todavía no está al día
   const [abierto, setAbierto] = useState<string | null>(null)
   const [aviso, setAviso] = useState<AvisoToast | null>(null)
   const pedido = useRef(0)
@@ -34,7 +35,7 @@ function Contenido({ id, miId }: Props) {
     setFallo(false)
     try {
       const [lector, libros, frases] = await Promise.all([verLector(id), ejemplaresDe(id), frasesDe(id)])
-      if (turno === pedido.current) setDatos(lector && { lector, libros, frases })
+      if (turno === pedido.current) { setDatos(lector && { lector, libros, frases }); setReleyendo(false) }
     } catch {
       if (turno === pedido.current) setFallo(true)
     }
@@ -52,19 +53,22 @@ function Contenido({ id, miId }: Props) {
   }, [aviso])
 
   const avisar = (mensaje: string, error = false) => setAviso({ mensaje, error })
-  // Con la relación cambia lo que puedo ver: al dejar de ser amigos se oculta ya, y en los dos casos se relee.
+  // Con la relación cambia lo que puedo ver: se oculta lo que había y se relee.
   function cambiar(relacion: Relacion) {
-    setDatos((d) => d && { lector: { ...d.lector, relacion }, ...(d.lector.relacion === 'amigo' ? { libros: [], frases: [] } : { libros: d.libros, frases: d.frases }) })
+    setDatos((d) => d && { ...d, lector: { ...d.lector, relacion } })
+    setReleyendo(true)
     void cargar()
   }
 
   if (soyYo) return null
   if (datos === null) return <div className="empty"><p>No encontramos a esta persona.</p><a className="btn tonal" href="#amigos">Ir a Amigos</a></div>
-  if (!datos) return fallo
+  const espera = fallo
     ? <div className="empty"><p role="alert">No pudimos cargar este perfil.</p><button type="button" className="btn tonal" onClick={() => void cargar()}>Probá de nuevo</button></div>
     : <p role="status">Cargando…</p>
+  if (!datos) return espera
 
-  const { lector, libros, frases } = datos
+  const { lector } = datos
+  const { libros, frases } = releyendo ? { libros: [], frases: [] } : datos
   const leyendo = libros.filter((e) => e.estado === 'leyendo')
   const resto = libros.filter((e) => e.estado !== 'leyendo')
   const elegido = libros.find((e) => e.id === abierto)
@@ -117,7 +121,7 @@ function Contenido({ id, miId }: Props) {
           </div>
         </section>
       )}
-      {!libros.length && !frases.length && <div className="empty"><p>Todavía no compartió nada con vos.</p></div>}
+      {releyendo ? espera : !libros.length && !frases.length && <div className="empty"><p>Todavía no compartió nada con vos.</p></div>}
       {elegido && <LibroDeOtro key={elegido.id} ejemplar={elegido} frases={frases.filter((f) => f.ejemplar_id === elegido.id)} avisar={avisar} onCerrar={() => setAbierto(null)} />}
       <Toast aviso={aviso} onCerrar={() => setAviso(null)} />
     </div>

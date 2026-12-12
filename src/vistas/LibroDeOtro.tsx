@@ -3,7 +3,7 @@ import Estrellas from '../componentes/Estrellas'
 import Modal from '../componentes/Modal'
 import Tapa from '../componentes/Tapa'
 import { ESTADOS, fecha, pct } from '../lib/bitacora'
-import { agregarEjemplar, YaEnBiblioteca } from '../lib/datos'
+import { sumarLibroDeOtro, YaEnBiblioteca } from '../lib/datos'
 import { esHttp } from '../lib/enlaces'
 import type { Ejemplar, Enlace, Frase } from '../lib/tipos'
 
@@ -11,9 +11,11 @@ import type { Ejemplar, Enlace, Frase } from '../lib/tipos'
 export function LinkAjeno({ enlace }: { enlace: Enlace | null | undefined }) {
   if (!enlace || !esHttp(enlace.url)) return null
   const sitio = new URL(enlace.url).hostname.replace(/^www\./, '')
+  // La base no valida la forma del link: un título que no es texto haría fallar toda la pantalla.
+  const titulo = typeof enlace.titulo === 'string' ? enlace.titulo : ''
   return (
     <span className="enlace">
-      <a href={enlace.url} target="_blank" rel="noopener noreferrer"><span className="txt"><b>{enlace.titulo || sitio}</b><small>{sitio}</small></span></a>
+      <a href={enlace.url} target="_blank" rel="noopener noreferrer"><span className="txt"><b>{titulo || sitio}</b><small>{sitio}</small></span></a>
     </span>
   )
 }
@@ -36,7 +38,7 @@ export default function LibroDeOtro({ ejemplar: e, frases, onCerrar, avisar }: P
     if (sumando) return
     setSumando(true)
     try {
-      await agregarEjemplar(e.libro_id, { estado: 'porleer', paginas: libro.paginas ?? e.paginas })
+      await sumarLibroDeOtro(e)
       avisar('Se sumó a tu biblioteca.')
     } catch (err) {
       if (err instanceof YaEnBiblioteca) avisar('Ese libro ya está en tu biblioteca.')

@@ -5,7 +5,7 @@ import type { Lector, Relacion } from '../src/lib/tipos'
 
 const l = vi.hoisted(() => ({
   CAMBIO_AMIGOS: 'bitacora:amigos',
-  misLectores: vi.fn(), buscarLectores: vi.fn(), pedirAmistad: vi.fn(), responderAmistad: vi.fn(), quitarAmistad: vi.fn(),
+  misLectores: vi.fn(), buscarLectores: vi.fn(), pedirAmistad: vi.fn(), responderAmistad: vi.fn(), cancelarPedido: vi.fn(),
 }))
 vi.mock('../src/lib/lectores', () => l)
 
@@ -29,7 +29,7 @@ describe('BotonAmistad', () => {
 
   it.each([
     ['ninguna', 'Agregar a Bea', 'pedirAmistad', ['u2'], 'enviada'],
-    ['enviada', 'Cancelar pedido a Bea', 'quitarAmistad', ['u2'], 'ninguna'],
+    ['enviada', 'Cancelar pedido a Bea', 'cancelarPedido', ['u2'], 'ninguna'],
     ['recibida', 'Aceptar a Bea', 'responderAmistad', ['u2', true], 'amigo'],
     ['recibida', 'Rechazar a Bea', 'responderAmistad', ['u2', false], 'ninguna'],
   ] as const)('%s: «%s»', async (relacion, boton, fn, args, resultado) => {
@@ -92,6 +92,14 @@ describe('Amigos', () => {
     const amigos = await screen.findByRole('region', { name: 'Tus amigos' })
     expect(await within(amigos).findByText('Leyendo Dune')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Te quieren agregar' })).toBeNull()
+  })
+
+  it('al volver a la app se relee la lista', async () => {
+    l.misLectores.mockResolvedValueOnce([]).mockResolvedValue([lector('u2', 'Bea', 'recibida')])
+    render(<Amigos />)
+    await screen.findByText(/Todavía no tenés amigos/)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByRole('button', { name: 'Aceptar a Bea' })).toBeInTheDocument()
   })
 
   it('sin amigos invita a buscar', async () => {

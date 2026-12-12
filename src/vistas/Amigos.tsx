@@ -25,7 +25,13 @@ export default function Amigos() {
       if (turno === pedido.current) setFallo(true)
     }
   }, [])
-  useEffect(() => { void recargar() }, [recargar])
+  useEffect(() => {
+    void recargar()
+    // Al volver a la app la barra relee los pedidos: la lista también, para que coincidan.
+    const alVolver = () => { if (document.visibilityState === 'visible') void recargar() }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => document.removeEventListener('visibilitychange', alVolver)
+  }, [recargar])
 
   const texto = q.trim()
   useEffect(() => {

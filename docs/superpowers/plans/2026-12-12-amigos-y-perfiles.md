@@ -139,5 +139,5 @@ export const CAMBIO_AMIGOS = 'bitacora:amigos'     // evento de window que sale 
 - [ ] **Step 1:** En el navegador, contra dev, con dos cuentas de prueba: buscar, pedir, aceptar, ver un libro, sumarlo, eliminar y bloquear. En 375 px y en escritorio, con claro y oscuro.
 - [ ] **Step 2:** Revisión final de toda la rama y arreglos.
 - [ ] **Step 3:** Pedir el sí de Maxi para publicar.
-- [ ] **Step 4:** Migrar producción (`npm run db:migrate -- --main`) y comprobar que la versión publicada sigue andando. Cargar la cuenta de Maxi en `administradores`.
+- [ ] **Step 4:** Migrar producción (`npm run db:migrate -- --main`, 005 y 006), refrescar la caché de la Data API de main (`update_data_api`) y comprobar que la versión publicada sigue andando. Cargar la cuenta de Maxi en `administradores`.
 - [ ] **Step 5:** Subir a `red-de-lectores`, desplegar, esperar `READY` y comprobar en la app publicada.

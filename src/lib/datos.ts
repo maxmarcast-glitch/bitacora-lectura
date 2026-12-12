@@ -191,6 +191,27 @@ export async function actualizarLibroManual(id: string, d: { titulo: string; aut
   return data as Libro
 }
 
+// Suma a mi biblioteca («Por leer») un libro que vi en la de otra persona. Uno cargado a mano se copia:
+// si no, quien lo creó podría seguir cambiándolo.
+export async function sumarLibroDeOtro(e: Ejemplar): Promise<void> {
+  const { libro } = e
+  const datos = { estado: 'porleer' as const, paginas: libro.paginas ?? e.paginas }
+  if (libro.fuente !== 'manual') {
+    await agregarEjemplar(e.libro_id, datos)
+    return
+  }
+  const clave = (l: Libro) => `${l.titulo.trim()}|${l.autor.trim()}`.toLocaleLowerCase()
+  const previo = (await listarEjemplares()).find((x) => clave(x.libro) === clave(libro))
+  if (previo) throw new YaEnBiblioteca(previo.id)
+  const copia = await crearLibroManual({ titulo: libro.titulo, autor: libro.autor, paginas: libro.paginas, tapa_url: libro.tapa_url })
+  try {
+    await agregarEjemplar(copia.id, datos)
+  } catch (err) {
+    try { await borrarLibroManual(copia.id) } catch { /* queda suelto, pero nadie más lo ve */ }
+    throw err
+  }
+}
+
 // ---------- Frases ----------
 
 export type FraseConEjemplar = Frase & { ejemplar: Ejemplar }

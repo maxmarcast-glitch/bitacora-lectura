@@ -5,9 +5,9 @@ import type { Ejemplar, Lector, Relacion } from '../src/lib/tipos'
 
 const l = vi.hoisted(() => ({
   CAMBIO_AMIGOS: 'bitacora:amigos', verLector: vi.fn(), ejemplaresDe: vi.fn(), frasesDe: vi.fn(), pedirAmistad: vi.fn(),
-  responderAmistad: vi.fn(), quitarAmistad: vi.fn(), bloquear: vi.fn(), reportar: vi.fn(),
+  responderAmistad: vi.fn(), cancelarPedido: vi.fn(), quitarAmistad: vi.fn(), bloquear: vi.fn(), reportar: vi.fn(),
 }))
-const d = vi.hoisted(() => ({ agregarEjemplar: vi.fn(), YaEnBiblioteca: class YaEnBiblioteca extends Error {} }))
+const d = vi.hoisted(() => ({ sumarLibroDeOtro: vi.fn(), YaEnBiblioteca: class YaEnBiblioteca extends Error {} }))
 vi.mock('../src/lib/lectores', () => l)
 vi.mock('../src/lib/datos', () => d)
 
@@ -25,7 +25,7 @@ const frase = { id: 'f1', usuario_id: 'u2', ejemplar_id: '1', texto: 'Una frase 
 
 beforeEach(() => {
   Object.values(l).forEach((f) => { if (typeof f === 'function') f.mockReset() })
-  d.agregarEjemplar.mockReset()
+  d.sumarLibroDeOtro.mockReset()
   l.verLector.mockResolvedValue(bea('amigo'))
   l.ejemplaresDe.mockResolvedValue([dune, emma])
   l.frasesDe.mockResolvedValue([frase])
@@ -61,11 +61,11 @@ describe('Perfil de otro lector', () => {
   it('sumar un libro, y uno que ya está', async () => {
     montar()
     await userEvent.click(await screen.findByRole('button', { name: /Emma/ }))
-    d.agregarEjemplar.mockResolvedValueOnce({})
+    d.sumarLibroDeOtro.mockResolvedValueOnce({})
     await userEvent.click(screen.getByRole('button', { name: 'Sumar a Por leer' }))
-    expect(d.agregarEjemplar).toHaveBeenCalledWith('l1', { estado: 'porleer', paginas: 300 })
+    expect(d.sumarLibroDeOtro).toHaveBeenCalledWith(emma)
     expect(await screen.findByText('Se sumó a tu biblioteca.')).toBeInTheDocument()
-    d.agregarEjemplar.mockRejectedValueOnce(new d.YaEnBiblioteca())
+    d.sumarLibroDeOtro.mockRejectedValueOnce(new d.YaEnBiblioteca())
     await userEvent.click(screen.getByRole('button', { name: 'Sumar a Por leer' }))
     expect(await screen.findByText('Ese libro ya está en tu biblioteca.')).toBeInTheDocument()
   })
@@ -120,6 +120,26 @@ describe('Perfil de otro lector', () => {
     expect(screen.queryByRole('button', { name: 'Eliminar amigo' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Aceptar a Bea' }))
     expect(within(await screen.findByRole('region', { name: 'Libros' })).getByText('Emma')).toBeInTheDocument()
+  })
+
+  it('si al aceptar falla la recarga, no dice que no compartió nada: deja probar de nuevo', async () => {
+    l.verLector.mockResolvedValueOnce(bea('recibida')); l.ejemplaresDe.mockResolvedValueOnce([]); l.frasesDe.mockResolvedValueOnce([])
+    l.responderAmistad.mockResolvedValue('amigo')
+    montar()
+    const aceptar = await screen.findByRole('button', { name: 'Aceptar a Bea' })
+    l.verLector.mockRejectedValueOnce(new Error('x'))
+    await userEvent.click(aceptar)
+    const reintentar = await screen.findByRole('button', { name: 'Probá de nuevo' })
+    expect(screen.queryByText('Todavía no compartió nada con vos.')).toBeNull()
+    await userEvent.click(reintentar)
+    expect(await screen.findByRole('region', { name: 'Libros' })).toBeInTheDocument()
+  })
+
+  it('un link con un título que no es texto no rompe la pantalla', async () => {
+    l.ejemplaresDe.mockResolvedValue([ejemplar('1', 'Emma', { enlaces: [{ url: 'https://a.test/x', titulo: {} as string }] })])
+    montar()
+    await userEvent.click(await screen.findByRole('button', { name: /Emma/ }))
+    expect(within(screen.getByRole('dialog')).getByRole('link')).toHaveTextContent('a.test')
   })
 
   it('bloquear pide confirmación y vuelve a Amigos; si falla, se queda y avisa', async () => {

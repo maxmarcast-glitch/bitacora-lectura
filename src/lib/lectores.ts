@@ -33,7 +33,8 @@ export const misLectores = () => llamar<Lector[]>('mis_lectores')
 
 export const pedirAmistad = (id: string) => cambiar<Relacion>('pedir_amistad', { otro: id })
 export const responderAmistad = (id: string, aceptar: boolean) => cambiar<Relacion>('responder_amistad', { otro: id, aceptar })
-// Cancela un pedido propio o elimina una amistad.
+// Si la otra persona ya había aceptado, no toca la amistad: devuelve 'amigo'.
+export const cancelarPedido = (id: string) => cambiar<Relacion>('cancelar_pedido', { otro: id })
 export const quitarAmistad = (id: string) => cambiar<Relacion>('quitar_amistad', { otro: id })
 
 export const bloquear = (id: string) => cambiar<void>('bloquear', { otro: id })

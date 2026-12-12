@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { pedirAmistad, quitarAmistad, responderAmistad } from '../lib/lectores'
+import { cancelarPedido, pedirAmistad, responderAmistad } from '../lib/lectores'
 import type { Lector, Relacion } from '../lib/tipos'
 
 interface Props {
@@ -41,7 +41,7 @@ export default function BotonAmistad({ lector, onCambio, avisar }: Props) {
       {relacion === 'enviada' && (
         <>
           <span className="small">Pedido enviado</span>
-          {boton('Cancelar pedido', `Cancelar pedido a ${nombre}`, () => quitarAmistad(id), 'btn text')}
+          {boton('Cancelar pedido', `Cancelar pedido a ${nombre}`, () => cancelarPedido(id), 'btn text')}
         </>
       )}
       {relacion === 'recibida' && (

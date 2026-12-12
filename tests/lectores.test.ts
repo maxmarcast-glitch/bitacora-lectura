@@ -64,15 +64,16 @@ describe('lectores', () => {
     expect(await L.pedirAmistad('u2')).toBe('amigo')
     await L.responderAmistad('u2', false)
     await L.quitarAmistad('u2')
+    await L.cancelarPedido('u2')
     respuesta = { data: null }
     await L.bloquear('u2')
     await L.desbloquear('u2')
     window.removeEventListener(L.CAMBIO_AMIGOS, avisos)
     expect(rpcs).toEqual([
-      ['pedir_amistad', { otro: 'u2' }], ['responder_amistad', { otro: 'u2', aceptar: false }], ['quitar_amistad', { otro: 'u2' }],
+      ['pedir_amistad', { otro: 'u2' }], ['responder_amistad', { otro: 'u2', aceptar: false }], ['quitar_amistad', { otro: 'u2' }], ['cancelar_pedido', { otro: 'u2' }],
       ['bloquear', { otro: 'u2' }], ['desbloquear', { otro: 'u2' }],
     ])
-    expect(avisos).toHaveBeenCalledTimes(5)
+    expect(avisos).toHaveBeenCalledTimes(6)
   })
 
   it('si la base falla, el error sale y no avisa', async () => {

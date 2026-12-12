@@ -8,7 +8,7 @@ import { baseUrl, env, nuevoEjemplar, nuevoUsuario, type Usuario } from './ayuda
 type Fila = { id: string; nombre: string; relacion: string; leyendo: string[] };
 const FUNCIONES: Record<string, Record<string, unknown>> = {
   buscar_lectores: { texto: 'ana' }, ver_lector: { otro: 'x' }, mis_lectores: {}, pedir_amistad: { otro: 'x' },
-  responder_amistad: { otro: 'x', aceptar: true }, quitar_amistad: { otro: 'x' }, bloquear: { otro: 'x' },
+  responder_amistad: { otro: 'x', aceptar: true }, quitar_amistad: { otro: 'x' }, cancelar_pedido: { otro: 'x' }, bloquear: { otro: 'x' },
   desbloquear: { otro: 'x' }, mis_bloqueados: {}, reportar: { otro: 'x', motivo: 'otro', texto: '' }, mis_reportes_admin: {},
 };
 
@@ -29,6 +29,7 @@ const relacion = async (u: Usuario, otro: Usuario) => (await rpc<Fila[]>(u, 'ver
 const pedir = (u: Usuario, otro: Usuario) => rpc<string>(u, 'pedir_amistad', { otro: otro.id });
 const responder = (u: Usuario, otro: Usuario, aceptar: boolean) => rpc<string>(u, 'responder_amistad', { otro: otro.id, aceptar });
 const quitar = (u: Usuario, otro: Usuario) => rpc<string>(u, 'quitar_amistad', { otro: otro.id });
+const cancelar = (u: Usuario, otro: Usuario) => rpc<string>(u, 'cancelar_pedido', { otro: otro.id });
 async function amigar(a: Usuario, b: Usuario) {
   await pedir(a, b);
   expect(await responder(b, a, true)).toBe('amigo');
@@ -166,7 +167,7 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeou
     await pedir(A, B);
     expect(await responder(B, A, false)).toBe('ninguna');
     expect([await relacion(A, B), await relacion(B, A)]).toEqual(['enviada', 'ninguna']);
-    expect(await quitar(A, B)).toBe('ninguna');
+    expect(await cancelar(A, B)).toBe('ninguna');
     expect(await pedir(A, B)).toBe('enviada');
     expect(await relacion(B, A)).toBe('ninguna');
     // Bloquear y desbloquear tampoco lo salta.
@@ -181,13 +182,31 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeou
     expect(await relacion(B, A)).toBe('recibida');
   });
 
+  it('cancelar borra un pedido propio, pero no una amistad ya aceptada', async () => {
+    await pedir(A, B);
+    expect(await cancelar(B, A)).toBe('recibida');
+    expect(await cancelar(A, B)).toBe('ninguna');
+    expect(await relacion(B, A)).toBe('ninguna');
+    await amigar(A, B);
+    expect(await cancelar(A, B)).toBe('amigo');
+    expect(await relacion(B, A)).toBe('amigo');
+  });
+
+  it('mis_bloqueados no delata que la otra persona me bloqueó antes', async () => {
+    const bloqueados = async (u: Usuario) => (await rpc<Fila[]>(u, 'mis_bloqueados')).map((l) => l.id);
+    await rpc(B, 'bloquear', { otro: A.id });
+    await rpc(A, 'bloquear', { otro: B.id });
+    expect(await bloqueados(A)).toEqual([]);
+    expect(await bloqueados(B)).toEqual([A.id]);
+  });
+
   it('si quien rechazó pide después: amigos si el pedido seguía, pedido nuevo si no', async () => {
     await pedir(A, B);
     await responder(B, A, false);
     expect(await pedir(B, A)).toBe('amigo');
     await pedir(C, D);
     await responder(D, C, false);
-    await quitar(C, D);
+    await cancelar(C, D);
     expect(await pedir(D, C)).toBe('enviada');
     expect(await relacion(C, D)).toBe('recibida');
   });
@@ -233,17 +252,20 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeou
     expect(fila).toMatchObject({ nombre: `José ${marca}`, bio: `Bio de José ${marca}` });
   });
 
-  it('un libro manual se ve solo si puedo ver el ejemplar, y puedo sumarlo', async () => {
+  it('un libro manual se ve solo si puedo ver el ejemplar, y nadie engancha su biblioteca a un libro ajeno', async () => {
     const e = await compartir(A, 'amigos');
     const libros = async (u: Usuario) => (await u.db.from('libros').select('id').eq('id', e.libro_id)).data;
     await amigar(A, B);
     expect(await libros(B)).toHaveLength(1);
     expect(await libros(C)).toEqual([]);
     expect((await C.db.from('ejemplares').insert({ libro_id: e.libro_id })).error).not.toBeNull();
-    expect((await B.db.from('ejemplares').insert({ libro_id: e.libro_id })).error).toBeNull();
-    // Lo que ya sumé no se queda sin título si dejamos de ser amigos.
+    // Quien lo creó lo podría seguir editando: se suma una copia propia.
+    expect((await B.db.from('ejemplares').insert({ libro_id: e.libro_id })).error).not.toBeNull();
+    const mio = await nuevoEjemplar(B);
+    const { data } = await B.db.from('ejemplares').update({ libro_id: e.libro_id }).eq('id', mio.id).select();
+    expect(data ?? []).toEqual([]);
     await quitar(A, B);
-    expect(await libros(B)).toHaveLength(1);
+    expect(await libros(B)).toEqual([]);
   });
 
   it('las tablas internas no se leen ni se escriben', async () => {
