@@ -197,3 +197,4 @@ nav.tabs a{position:relative}
 .reporte p{margin:0;white-space:pre-wrap}
 .reporte a{color:var(--primary);font-weight:700}
 .titulo-vista{font-family:var(--f-display);font-size:1.4rem;margin:0 0 12px}
+.amigos .empty{margin-bottom:16px}
