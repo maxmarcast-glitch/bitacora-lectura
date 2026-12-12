@@ -16,6 +16,8 @@ vi.mock('../src/lib/cliente', () => ({
   useSesion: () => sesion,
 }))
 vi.mock('../src/lib/datos', () => d)
+const l = vi.hoisted(() => ({ CAMBIO_AMIGOS: 'bitacora:amigos', misLectores: vi.fn(), buscarLectores: vi.fn() }))
+vi.mock('../src/lib/lectores', () => l)
 vi.mock('../src/lib/busqueda', () => ({ buscarLibros: vi.fn() }))
 
 import App from '../src/App'
@@ -45,6 +47,7 @@ async function montar(hash: string, libros: Ejemplar[] = [dune], p = perfil, fra
 beforeEach(() => {
   Object.values(d).forEach((f) => { if (typeof f === 'function' && 'mockReset' in f) (f as ReturnType<typeof vi.fn>).mockReset() })
   signOut.mockReset()
+  l.misLectores.mockReset().mockResolvedValue([])
   window.location.hash = ''
 })
 
@@ -52,6 +55,7 @@ describe('Navegación: rutas', () => {
   it.each([
     ['#biblioteca', () => screen.findByLabelText('Buscar libros')],
     ['#frases', () => screen.findByRole('heading', { name: 'Todavía no guardaste frases' })],
+    ['#amigos', () => screen.findByRole('heading', { name: 'Amigos' })],
     ['#resumen', () => screen.findByRole('heading', { name: /Meta/ })],
     ['#importar', () => screen.findByRole('heading', { name: 'Traer mi Bitácora anterior' })],
     ['#configuracion', () => screen.findByRole('heading', { name: 'Privacidad' })],
@@ -245,5 +249,25 @@ describe('Navegación: Ver libro', () => {
     expect(ver).toHaveAttribute('href', '#biblioteca?libro=1')
     await u.click(ver)
     expect(await screen.findByRole('dialog', { name: /Dune/ })).toBeInTheDocument()
+  })
+})
+
+describe('Navegación: pedidos de amistad', () => {
+  const pedido = (id: string, relacion = 'recibida') => ({ id, nombre: 'P' + id, foto_url: null, bio: '', relacion, leyendo: [] })
+
+  it('la barra dice cuántos pedidos hay y baja al responder', async () => {
+    l.misLectores.mockResolvedValue([pedido('1'), pedido('2'), pedido('3', 'amigo')])
+    await montar('#biblioteca')
+    const enlace = await screen.findByRole('link', { name: 'Amigos, 2 pedidos' })
+    expect(enlace).toHaveTextContent('2')
+    l.misLectores.mockResolvedValue([pedido('1')])
+    act(() => { window.dispatchEvent(new Event('bitacora:amigos')) })
+    expect(await screen.findByRole('link', { name: 'Amigos, 1 pedido' })).toBeInTheDocument()
+  })
+
+  it('sin pedidos, o si falla, no hay número', async () => {
+    l.misLectores.mockRejectedValue(new Error('x'))
+    await montar('#biblioteca')
+    expect(screen.getByRole('link', { name: 'Amigos' })).toHaveTextContent(/^Amigos$/)
   })
 })

@@ -167,3 +167,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .foto-campo{margin-bottom:10px;position:relative}
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .foto-vacia{border:2px dashed var(--line);box-sizing:border-box}
+
+.amigos h2{font-family:var(--f-display);font-size:1.4rem;margin:0 0 12px}
+.amigos h3{font-family:var(--f-display);font-size:1.05rem;margin:0 0 10px}
+.amigos label{display:block;font-weight:600;margin-bottom:6px}
+.personas{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.persona{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:6px 0}
+.persona>a{flex:1 1 200px;min-width:0;min-height:44px;display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none;border-radius:12px}
+.persona>a:hover b{text-decoration:underline}
+.persona-txt{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.persona-foto{flex:none;width:48px;height:48px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--primary-soft);color:var(--ink);font-weight:700}
+.persona-foto.big{width:72px;height:72px;font-size:1.4rem}
+.persona-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.amistad{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav.tabs a{position:relative}
+.cuantos{position:absolute;top:0;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:99px;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width:720px){ .cuantos{right:calc(50% - 26px)} }
