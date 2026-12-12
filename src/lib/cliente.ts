@@ -4,7 +4,8 @@ import { BetterAuthReactAdapter } from '@neondatabase/neon-js/auth/react/adapter
 const urls = defaultDeriveNeonUrls(import.meta.env.VITE_NEON_DATABASE_URL)
 
 export const cliente = createClient({
-  auth: { url: urls.auth, adapter: BetterAuthReactAdapter() },
+  // Las cuentas pasan por /api/auth (api/auth.ts): con la cookie en el mismo sitio, Safari no pierde la sesión.
+  auth: { url: `${window.location.origin}/api/auth`, adapter: BetterAuthReactAdapter() },
   dataApi: { url: urls.dataApi },
 })
 
