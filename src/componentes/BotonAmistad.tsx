@@ -26,14 +26,14 @@ export default function BotonAmistad({ lector, onCambio, avisar }: Props) {
     if (devolverFoco.current && document.activeElement === document.body) document.querySelector<HTMLElement>('[data-foco]')?.focus()
   }, [])
 
-  async function hacer(accion: () => Promise<Relacion>) {
+  async function hacer(accion: () => Promise<Relacion>, aceptando: boolean) {
     if (enCurso.current) return
     enCurso.current = true
     setEsperando(true)
     try {
       const nueva = await accion()
       avisar(nueva === 'amigo' ? `Ahora vos y ${nombre} son amigos.` : nueva === 'enviada' ? `Le mandaste un pedido a ${nombre}.`
-        : relacion === 'recibida' ? `Rechazaste el pedido de ${nombre}.` : `Cancelaste el pedido a ${nombre}.`)
+        : aceptando ? 'Ese pedido ya no está.' : relacion === 'recibida' ? `Rechazaste el pedido de ${nombre}.` : `Cancelaste el pedido a ${nombre}.`)
       devolverFoco.current = true
       onCambio(nueva)
     } catch (e) {
@@ -45,8 +45,8 @@ export default function BotonAmistad({ lector, onCambio, avisar }: Props) {
     }
   }
 
-  const boton = (texto: string, etiqueta: string, accion: () => Promise<Relacion>, clase = 'btn tonal') => (
-    <button type="button" className={clase} aria-label={etiqueta} disabled={esperando} onClick={() => void hacer(accion)}>{texto}</button>
+  const boton = (texto: string, etiqueta: string, accion: () => Promise<Relacion>, clase = 'btn tonal', aceptando = false) => (
+    <button type="button" className={clase} aria-label={etiqueta} disabled={esperando} onClick={() => void hacer(accion, aceptando)}>{texto}</button>
   )
 
   return (
@@ -61,7 +61,7 @@ export default function BotonAmistad({ lector, onCambio, avisar }: Props) {
       )}
       {relacion === 'recibida' && (
         <>
-          {boton('Aceptar', `Aceptar a ${nombre}`, () => responderAmistad(id, true), 'btn')}
+          {boton('Aceptar', `Aceptar a ${nombre}`, () => responderAmistad(id, true), 'btn', true)}
           {boton('Rechazar', `Rechazar a ${nombre}`, () => responderAmistad(id, false), 'btn text')}
         </>
       )}

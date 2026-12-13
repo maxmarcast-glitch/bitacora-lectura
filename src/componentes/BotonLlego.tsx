@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { meLlego } from '../lib/charlas'
 
+// Avisa a las demás copias de la misma frase en pantalla.
+export const CAMBIO_LLEGO = 'bitacora:llego'
+
 interface Props { fraseId: string; valor: boolean; avisar: (mensaje: string, error?: boolean) => void }
 
 export default function BotonLlego({ fraseId, valor, avisar }: Props) {
@@ -15,6 +18,7 @@ export default function BotonLlego({ fraseId, valor, avisar }: Props) {
     setSi(nuevo)
     try {
       await meLlego(fraseId, nuevo)
+      window.dispatchEvent(new CustomEvent(CAMBIO_LLEGO, { detail: { id: fraseId, si: nuevo } }))
     } catch {
       setSi(!nuevo)
       avisar('No se pudo. Probá de nuevo.', true)

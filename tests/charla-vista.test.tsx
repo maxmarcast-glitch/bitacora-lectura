@@ -67,6 +67,29 @@ describe('Charla de una frase', () => {
     expect(campo).toHaveValue('Hola')
   })
 
+  it('si al volver ya no está disponible, lo escrito no se pierde', async () => {
+    render(<Charla id="f1" />)
+    await userEvent.type(await screen.findByLabelText('Escribí un comentario'), 'Iba por la mitad')
+    c.verCharla.mockResolvedValue(null)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText('Esta frase ya no está disponible.')).toBeInTheDocument()
+    expect(screen.queryByText('Una frase linda')).toBeNull()
+    expect(screen.getByLabelText('Lo que estabas escribiendo')).toHaveValue('Iba por la mitad')
+  })
+
+  it('avisa que se envió, y si no se pudo actualizar lo dice', async () => {
+    c.comentar.mockResolvedValue('x')
+    render(<Charla id="f1" />)
+    await userEvent.type(await screen.findByLabelText('Escribí un comentario'), 'Hola')
+    c.verCharla.mockRejectedValueOnce(new Error('x')).mockResolvedValue(charla({ comentarios: [msj('c9', 'Hola', true)] }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+    expect(await screen.findByText('Enviado.')).toBeInTheDocument()
+    expect(screen.getByText(/No pudimos actualizar la charla/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+    expect(await screen.findByText('Hola')).toBeInTheDocument()
+    expect(screen.queryByText(/No pudimos actualizar/)).toBeNull()
+  })
+
   it('borro lo mío con confirmación y reporto lo ajeno', async () => {
     c.borrarComentario.mockResolvedValue(true); c.reportarContenido.mockResolvedValue(undefined)
     render(<Charla id="f1" />)
@@ -137,6 +160,15 @@ describe('Recomendación', () => {
     expect(c.borrarRecomendacion).toHaveBeenCalledWith('r1')
     await waitFor(() => expect(window.location.hash).toBe('#amigos'))
   })
+})
+
+it('si dejan de ser amigos mientras escribo, el texto queda a la vista', async () => {
+  render(<Recomendacion id="r1" />)
+  await userEvent.type(await screen.findByLabelText('Escribile a Bea'), 'Te cuento')
+  c.verRecomendacion.mockResolvedValue(recom({ puede_responder: false }))
+  act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(await screen.findByText(/ya no son amigos/)).toBeInTheDocument()
+  expect(screen.getByLabelText('Lo que estabas escribiendo')).toHaveValue('Te cuento')
 })
 
 describe('Recomendar', () => {

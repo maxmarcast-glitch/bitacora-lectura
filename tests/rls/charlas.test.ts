@@ -132,6 +132,16 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('charlas y recomendaciones (r
     expect(await charla(C, propia)).toBeNull();
   });
 
+  it('si la dueña bloquea a alguien, sus comentarios dejan de verse para todos', async () => {
+    const f = await nuevaFrase(A);
+    await comentar(B, f, 'insulto');
+    await rpc(A, 'bloquear', { otro: B.id });
+    expect(textos(await charla(C, f))).toEqual([]);
+    expect((await rpc(C, 'estado_frases', { ids: [f.id] }))[0].comentarios).toBe(0);
+    await rpc(A, 'desbloquear', { otro: B.id });
+    expect(textos(await charla(C, f))).toEqual(['insulto']);
+  });
+
   it('para vos: comentarios en lo mío y la respuesta de la dueña; leerlo lo marca', async () => {
     const f = await nuevaFrase(A);
     await comentar(B, f, 'uno');
@@ -234,6 +244,9 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('charlas y recomendaciones (r
     expect(await rpc(B, 'buscar_lectores', { texto: marca })).toEqual([]);
     expect((await rpc(B, 'para_vos')).suspendida).toBe(true);
     await expect(recomendar(A, deA.libro_id, [B])).rejects.toThrow('no_disponible');
+    // Archivado, el reporte sigue a la vista mientras dure la suspensión: es la forma de levantarla.
+    await rpc(D, 'moderar', { reporte: id, accion: 'archivar' });
+    expect((await rpc<any[]>(D, 'mis_reportes_admin')).some((r) => r.id === id)).toBe(true);
     await rpc(D, 'moderar', { reporte: id, accion: 'levantar' });
     expect(textos(await charla(A, deA))).toEqual(['de B']);
     expect((await rpc(B, 'para_vos')).suspendida).toBe(false);

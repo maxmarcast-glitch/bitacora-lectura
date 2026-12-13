@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CAMBIO_LLEGO } from '../componentes/BotonLlego'
 import { estadoFrases } from './charlas'
 import type { EstadoFrase } from './tipos'
 
@@ -13,5 +14,13 @@ export function useEstadoFrases(ids: string[]): Map<string, EstadoFrase> {
       .catch(() => {})
     return () => { vigente = false }
   }, [clave])
+  useEffect(() => {
+    const alCambiar = (e: Event) => {
+      const { id, si } = (e as CustomEvent<{ id: string; si: boolean }>).detail
+      setEstados((m) => new Map(m).set(id, { ...(m.get(id) ?? { id, comentarios: 0, llegaron: null }), me_llego: si }))
+    }
+    window.addEventListener(CAMBIO_LLEGO, alCambiar)
+    return () => window.removeEventListener(CAMBIO_LLEGO, alCambiar)
+  }, [])
   return estados
 }

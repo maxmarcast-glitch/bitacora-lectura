@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import Avatar from '../componentes/Avatar'
 import Confirmar from '../componentes/Confirmar'
 import Hilo from '../componentes/Hilo'
+import NoDisponible from '../componentes/NoDisponible'
 import Reportar from '../componentes/Reportar'
 import Tapa from '../componentes/Tapa'
 import { useAviso } from '../componentes/useAviso'
@@ -14,11 +15,12 @@ import { useCarga } from '../lib/useCarga'
 export default function Recomendacion({ id }: { id: string }) {
   const { datos: r, fallo, recargar } = useCarga(useCallback(() => verRecomendacion(id), [id]))
   const [avisar, toast] = useAviso()
+  const [texto, setTexto] = useState('')
   const [dialogo, setDialogo] = useState<'eliminar' | 'reportar' | null>(null)
   const [sumando, setSumando] = useState(false)
   const enCurso = useRef(false)
 
-  if (r === null) return <div className="empty"><p>Esta recomendación ya no está disponible.</p><a className="btn tonal" href="#amigos">Ir a Amigos</a></div>
+  if (r === null) return <NoDisponible mensaje="Esta recomendación ya no está disponible." borrador={texto} />
   if (!r) return fallo
     ? <div className="empty"><p role="alert">No pudimos cargar esta recomendación.</p><button type="button" className="btn tonal" onClick={() => void recargar()}>Probá de nuevo</button></div>
     : <p role="status">Cargando…</p>
@@ -67,7 +69,7 @@ export default function Recomendacion({ id }: { id: string }) {
       </article>
       <Hilo titulo="Charla" vacio={`Lo que escriban acá lo leen solo vos y ${persona.nombre}.`} mensajes={r.respuestas} tipo="respuesta" etiqueta={`Escribile a ${persona.nombre}`}
         cerrado={r.puede_responder ? undefined : `Vos y ${persona.nombre} ya no son amigos: podés leer la charla, pero no contestar.`}
-        onEnviar={(t) => responderRecomendacion(r.id, t)} onBorrar={borrarRespuesta} recargar={recargar} avisar={avisar} />
+        onEnviar={(t) => responderRecomendacion(r.id, t)} onBorrar={borrarRespuesta} texto={texto} setTexto={setTexto} viejo={fallo} recargar={recargar} avisar={avisar} />
       {dialogo === 'eliminar' && (
         <Confirmar titulo="Eliminar recomendación" accion="Eliminar" texto={`¿Eliminar esta recomendación? También la deja de ver ${persona.nombre}, con toda la charla.`}
           onCerrar={() => setDialogo(null)}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 // Lee algo al entrar y al volver a la app. Mientras haya un dato, una recarga que falla no lo borra.
+// Al volver a leer bien, `fallo` se apaga.
 // datos: undefined = cargando, null = no está disponible.
 export function useCarga<T>(leer: () => Promise<T | null>): { datos: T | null | undefined; fallo: boolean; recargar: () => Promise<void> } {
   const [datos, setDatos] = useState<T | null | undefined>(undefined)

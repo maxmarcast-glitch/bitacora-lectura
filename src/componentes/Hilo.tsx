@@ -6,12 +6,18 @@ import { motivoError } from '../lib/rpc'
 import type { Mensaje, TipoContenido } from '../lib/tipos'
 import Avatar from './Avatar'
 import Confirmar from './Confirmar'
+import { Borrador } from './NoDisponible'
 import Reportar from './Reportar'
 
 interface Props {
   titulo: string
   vacio: string
   mensajes: Mensaje[]
+  // Lo guarda la vista: si la charla deja de estar disponible, no se pierde.
+  texto: string
+  setTexto: (texto: string) => void
+  // La última lectura falló: lo que se ve puede estar viejo.
+  viejo: boolean
   tipo: TipoContenido
   etiqueta: string
   // Quién va a leer lo que se escriba.
@@ -25,8 +31,7 @@ interface Props {
   avisar: (mensaje: string, error?: boolean) => void
 }
 
-export default function Hilo({ titulo, vacio, mensajes, tipo, etiqueta, nota, cerrado, onEnviar, onBorrar, recargar, avisar }: Props) {
-  const [texto, setTexto] = useState('')
+export default function Hilo({ titulo, vacio, mensajes, texto, setTexto, viejo, tipo, etiqueta, nota, cerrado, onEnviar, onBorrar, recargar, avisar }: Props) {
   const [enviando, setEnviando] = useState(false)
   const enCurso = useRef(false)
   const [borrar, setBorrar] = useState<Mensaje | null>(null)
@@ -42,6 +47,7 @@ export default function Hilo({ titulo, vacio, mensajes, tipo, etiqueta, nota, ce
     try {
       await onEnviar(limpio)
       setTexto('')
+      avisar('Enviado.')
       await recargar()
     } catch (err) {
       const m = motivoError(err)
@@ -72,7 +78,8 @@ export default function Hilo({ titulo, vacio, mensajes, tipo, etiqueta, nota, ce
           ))}
         </ul>
       )}
-      {cerrado ? <p className="small">{cerrado}</p> : (
+      {viejo && <p className="err" role="alert">No pudimos actualizar la charla. <button type="button" className="mini" onClick={() => void recargar()}>Actualizar</button></p>}
+      {cerrado ? <><p className="small">{cerrado}</p><Borrador texto={texto} /></> : (
         <form onSubmit={enviar}>
           <label>{etiqueta}
             <textarea className="field" rows={3} maxLength={1000} aria-describedby={nota ? idNota : undefined} value={texto} onChange={(e) => setTexto(e.target.value)} />

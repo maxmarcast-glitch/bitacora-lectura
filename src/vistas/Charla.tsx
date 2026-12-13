@@ -1,7 +1,8 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import Avatar from '../componentes/Avatar'
 import BotonLlego from '../componentes/BotonLlego'
 import Hilo from '../componentes/Hilo'
+import NoDisponible from '../componentes/NoDisponible'
 import { useAviso } from '../componentes/useAviso'
 import { borrarComentario, comentar, verCharla } from '../lib/charlas'
 import { hashLector } from '../lib/ruta'
@@ -15,8 +16,9 @@ const quienLee = (c: CharlaFrase) => c.vis === 'todos' ? 'Lo puede leer cualquie
 export default function Charla({ id }: { id: string }) {
   const { datos: c, fallo, recargar } = useCarga(useCallback(() => verCharla(id), [id]))
   const [avisar, toast] = useAviso()
+  const [texto, setTexto] = useState('')
 
-  if (c === null) return <div className="empty"><p>Esta frase ya no está disponible.</p><a className="btn tonal" href="#amigos">Ir a Amigos</a></div>
+  if (c === null) return <NoDisponible mensaje="Esta frase ya no está disponible." borrador={texto} />
   if (!c) return fallo
     ? <div className="empty"><p role="alert">No pudimos cargar esta charla.</p><button type="button" className="btn tonal" onClick={() => void recargar()}>Probá de nuevo</button></div>
     : <p role="status">Cargando…</p>
@@ -36,7 +38,7 @@ export default function Charla({ id }: { id: string }) {
       </article>
       <Hilo titulo="Comentarios" vacio="Todavía no hay comentarios." mensajes={c.comentarios} tipo="comentario" etiqueta="Escribí un comentario"
         nota={quienLee(c)} cerrado={c.compartida ? undefined : 'Esta frase o su libro están en «Solo yo». Compartila para poder charlar sobre ella.'}
-        onEnviar={(t) => comentar(c.id, t)} onBorrar={borrarComentario} recargar={recargar} avisar={avisar} />
+        onEnviar={(t) => comentar(c.id, t)} onBorrar={borrarComentario} texto={texto} setTexto={setTexto} viejo={fallo} recargar={recargar} avisar={avisar} />
       {toast}
     </div>
   )

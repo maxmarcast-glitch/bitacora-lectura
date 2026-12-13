@@ -44,6 +44,13 @@ describe('BotonAmistad', () => {
     expect(onCambio).toHaveBeenCalledWith(resultado)
   })
 
+  it('aceptar un pedido que ya no está no dice que lo rechacé', async () => {
+    l.responderAmistad.mockResolvedValue('ninguna')
+    const { avisar } = montar('recibida')
+    await userEvent.click(screen.getByRole('button', { name: 'Aceptar a Bea' }))
+    expect(avisar).toHaveBeenCalledWith('Ese pedido ya no está.')
+  })
+
   it('enviada dice «Pedido enviado» y amigo dice «Amigos», sin botón', () => {
     montar('enviada')
     expect(screen.getByText('Pedido enviado')).toBeInTheDocument()

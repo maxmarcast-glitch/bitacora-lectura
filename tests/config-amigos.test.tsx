@@ -70,6 +70,15 @@ describe('Configuración: amigos', () => {
     expect(await screen.findByText('Dani')).toBeInTheDocument()
   })
 
+  it('si la acción salió pero no se pudo actualizar la lista, no dice que falló', async () => {
+    const r = { id: 'r1', creado: '2026-12-12T10:00:00Z', motivo: 'spam', texto: '', de_nombre: 'Bea', sobre_id: 'u5', sobre_nombre: 'Eva', tipo: 'persona', contenido: '', sigue: false, suspendida: true }
+    l.reportesAdmin.mockResolvedValueOnce([r]).mockRejectedValue(new Error('x'))
+    render(<ConfigAmigos avisar={avisar} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Levantar suspensión' }))
+    await waitFor(() => expect(avisar).toHaveBeenCalledWith('Listo, pero no pudimos actualizar la lista. Volvé a entrar para verla al día.'))
+    expect(screen.queryByRole('button', { name: 'Archivar reporte' })).toBeNull()
+  })
+
   it('modera un reporte: borrar y suspender piden confirmación, archivar y levantar no', async () => {
     const r = { id: 'r1', creado: '2026-12-12T10:00:00Z', motivo: 'ofensivo', texto: '', de_nombre: 'Bea', sobre_id: 'u5', sobre_nombre: 'Eva', tipo: 'comentario', contenido: 'algo feo', sigue: true, suspendida: false }
     l.reportesAdmin.mockResolvedValueOnce([r]).mockResolvedValueOnce([{ ...r, sigue: false }]).mockResolvedValueOnce([{ ...r, sigue: false, suspendida: true }]).mockResolvedValueOnce([{ ...r, sigue: false }]).mockResolvedValue([])

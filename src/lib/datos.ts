@@ -1,3 +1,4 @@
+import { imagenConfiable } from './imagenes'
 import { cliente } from './cliente'
 import type { CandidatoLibro, Ejemplar, Enlace, Frase, Libro, LibroRecomendado, Perfil, Visibilidad } from './tipos'
 
@@ -203,7 +204,7 @@ export async function sumarLibroDeOtro(e: { libro_id: string; paginas: number; l
   const clave = (l: Pick<Libro, 'titulo' | 'autor'>) => `${l.titulo.trim()}|${l.autor.trim()}`.toLocaleLowerCase()
   const previo = (await listarEjemplares()).find((x) => clave(x.libro) === clave(libro))
   if (previo) throw new YaEnBiblioteca(previo.id)
-  const copia = await crearLibroManual({ titulo: libro.titulo, autor: libro.autor, paginas: libro.paginas, tapa_url: libro.tapa_url })
+  const copia = await crearLibroManual({ titulo: libro.titulo, autor: libro.autor, paginas: libro.paginas, tapa_url: imagenConfiable(libro.tapa_url) })
   try {
     await agregarEjemplar(copia.id, datos)
   } catch (err) {

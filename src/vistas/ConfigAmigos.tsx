@@ -34,7 +34,7 @@ export default function ConfigAmigos({ avisar }: { avisar: (mensaje: string, err
 
   const hacer = (r: Reporte, accion: AccionModerar) => intentar(async () => {
     await moderar(r.id, accion)
-    setReportes(await reportesAdmin())
+    try { setReportes(await reportesAdmin()) } catch { avisar('Listo, pero no pudimos actualizar la lista. Volvé a entrar para verla al día.') }
   }, () => {})
 
   const persona = (x: Bloqueado) => <span className="persona-dato"><Avatar nombre={x.nombre} foto={x.foto_url} /><b>{x.nombre}</b></span>
@@ -89,7 +89,7 @@ export default function ConfigAmigos({ avisar }: { avisar: (mensaje: string, err
                   {r.suspendida
                     ? <button type="button" className="mini" onClick={() => void hacer(r, 'levantar')}>Levantar suspensión</button>
                     : <button type="button" className="mini" onClick={() => setConfirmar({ reporte: r, accion: 'suspender' })}>Suspender cuenta</button>}
-                  <button type="button" className="mini" onClick={() => void hacer(r, 'archivar')}>Archivar reporte</button>
+                  {!r.suspendida && <button type="button" className="mini" onClick={() => void hacer(r, 'archivar')}>Archivar reporte</button>}
                 </span>
               </li>
             ))}

@@ -178,3 +178,12 @@ describe('Perfil de otro lector', () => {
     expect(screen.queryByRole('heading', { name: 'Bea' })).toBeNull()
   })
 })
+
+it('«Me llegó» marcado en el perfil también sale marcado al abrir el libro', async () => {
+  l.ejemplaresDe.mockResolvedValue([ejemplar('1', 'Emma')])
+  l.frasesDe.mockResolvedValue([{ id: 'f1', ejemplar_id: '1', texto: 'Una frase de Emma', pagina: null, nota: '', enlace: null, vis: 'todos', creada: '2026-01-01', ejemplar: ejemplar('1', 'Emma') }])
+  montar()
+  await userEvent.click(await screen.findByRole('button', { name: 'Me llegó' }))
+  await userEvent.click(screen.getAllByRole('button', { name: /Emma/ })[0])
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Me llegó' })).toHaveAttribute('aria-pressed', 'true')
+})

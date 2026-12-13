@@ -46,7 +46,7 @@ describe('sumar el libro de otra persona', () => {
 
   it('uno cargado a mano se copia: mi biblioteca no depende de quien lo creó', async () => {
     await sumarLibroDeOtro(ajeno('manual'))
-    expect(inserts[0]).toEqual(['libros', { fuente: 'manual', titulo: 'Emma', autor: 'Jane Austen', paginas: 310, tapa_url: 'https://a.test/t.jpg' }])
+    expect(inserts[0]).toEqual(['libros', { fuente: 'manual', titulo: 'Emma', autor: 'Jane Austen', paginas: 310, tapa_url: null }])
     expect(inserts[1][1]).toMatchObject({ libro_id: 'nuevo', estado: 'porleer' })
   })
 
