@@ -59,7 +59,7 @@ async function ve(u: Usuario, e: { id: string }) {
   return [ej.data!.length, fr.data!.length, no.data!.length];
 }
 
-describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeout: 40_000 }, () => {
+describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeout: 120_000 }, () => {
   const marca = randomUUID().slice(0, 8);
   let A: Usuario, B: Usuario, C: Usuario, D: Usuario;
 
@@ -68,14 +68,14 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('amigos (rama dev)', { timeou
     conexion = new Client(env.DATABASE_URL_DEV);
     await conexion.connect();
     [A, B, C, D] = await Promise.all([persona(`José ${marca}`), persona(`Bea ${marca}`), persona(`Caro ${marca}`), persona(`Dani ${marca}`)]);
-  }, 40_000);
+  }, 120_000);
   afterEach(async () => {
     const ids = [A, B, C, D].map((u) => u.id);
     await sql('delete from public.ejemplares where usuario_id = any($1)', [ids]);
     await sql('delete from public.amistades where a = any($1) or b = any($1)', [ids]);
     await sql('delete from public.bloqueos where quien = any($1)', [ids]);
     await sql('delete from public.reportes where de = any($1)', [ids]);
-  }, 40_000);
+  }, 120_000);
   afterAll(() => conexion.end());
 
   it('pedir y aceptar: cada uno ve la relación correcta', async () => {

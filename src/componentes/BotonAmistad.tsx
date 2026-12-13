@@ -21,6 +21,10 @@ export default function BotonAmistad({ lector, onCambio, avisar }: Props) {
     devolverFoco.current = false
     ;(raiz.current?.querySelector<HTMLElement>('button') ?? raiz.current)?.focus()
   }, [relacion])
+  // Y si la fila entera se fue a otra parte de la pantalla, al título.
+  useEffect(() => () => {
+    if (devolverFoco.current && document.activeElement === document.body) document.querySelector<HTMLElement>('[data-foco]')?.focus()
+  }, [])
 
   async function hacer(accion: () => Promise<Relacion>) {
     if (enCurso.current) return
@@ -32,10 +36,6 @@ export default function BotonAmistad({ lector, onCambio, avisar }: Props) {
         : relacion === 'recibida' ? `Rechazaste el pedido de ${nombre}.` : `Cancelaste el pedido a ${nombre}.`)
       devolverFoco.current = true
       onCambio(nueva)
-      // Si la fila se fue a otra parte de la pantalla, el foco va al título.
-      setTimeout(() => {
-        if (!raiz.current && document.activeElement === document.body) document.querySelector<HTMLElement>('[data-foco]')?.focus()
-      })
     } catch (e) {
       const limite = (e as { message?: string } | null)?.message === 'limite'
       avisar(limite ? 'Tenés muchos pedidos sin responder. Cancelá alguno para mandar otro.' : 'No se pudo. Probá de nuevo.', true)

@@ -19,7 +19,7 @@ function crearDb(dataApi: string, token: string | null) {
 // tiene su propio cliente de la Data API con su JWT.
 export async function nuevoUsuario(): Promise<Usuario> {
   const { auth, dataApi } = defaultDeriveNeonUrls(baseUrl!);
-  const alta = await fetch(`${auth}/sign-up/email`, {
+  const registrar = () => fetch(`${auth}/sign-up/email`, {
     method: 'POST',
     headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -28,6 +28,12 @@ export async function nuevoUsuario(): Promise<Usuario> {
       name: 'Prueba RLS',
     }),
   });
+  let alta = await registrar();
+  // Neon limita los registros seguidos: con varias pruebas a la vez hay que esperar un poco.
+  for (let i = 0; alta.status === 429 && i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 6000 + Math.random() * 4000));
+    alta = await registrar();
+  }
   if (!alta.ok) throw new Error(`sign-up falló: ${alta.status}`);
   const cookie = alta.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   const sesion = await fetch(`${auth}/get-session`, { headers: { Origin: ORIGIN, Cookie: cookie } });

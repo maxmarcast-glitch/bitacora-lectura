@@ -36,14 +36,14 @@ const items = async (u: Usuario) => (await rpc(u, 'para_vos')).items as any[];
 const recomendar = (u: Usuario, libro: string, personas: Usuario[], extra = {}) =>
   rpc<number>(u, 'recomendar', { libro, personas: personas.map((p) => p.id), mensaje: 'Te va a gustar', fragmento: '', pagina: null, ...extra });
 
-describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('charlas y recomendaciones (rama dev)', { timeout: 40_000 }, () => {
+describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('charlas y recomendaciones (rama dev)', { timeout: 120_000 }, () => {
   const marca = randomUUID().slice(0, 8);
   let A: Usuario, B: Usuario, C: Usuario, D: Usuario;
   beforeAll(async () => {
     conexion = new Client(env.DATABASE_URL_DEV);
     await conexion.connect();
     [A, B, C, D] = await Promise.all(['Ana', 'Bea', 'Caro', 'Dani'].map((n) => persona(`${n} ${marca}`)));
-  }, 40_000);
+  }, 120_000);
   afterEach(async () => {
     const ids = [A, B, C, D].map((u) => u.id);
     for (const q of [
@@ -52,7 +52,7 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('charlas y recomendaciones (r
       'delete from public.comentarios where usuario_id = any($1) or dueno = any($1)', 'delete from public.llegadas where usuario_id = any($1) or dueno = any($1)',
       'delete from public.amistades where a = any($1) or b = any($1)', 'delete from public.bloqueos where quien = any($1)', 'delete from public.reportes where de = any($1)',
     ]) await sql(q, [ids]);
-  }, 40_000);
+  }, 120_000);
   afterAll(() => conexion.end());
 
   it('una frase de «Todos» la comenta cualquiera; una de «Amigos», solo amigos; una privada, nadie', async () => {

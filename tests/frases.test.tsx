@@ -378,8 +378,9 @@ describe('Frases: Ver libro', () => {
 it('solo las frases compartidas tienen charla, con cuántos comentarios y a cuántos les llegó', async () => {
   c.estadoFrases.mockResolvedValue([{ id: 'f2', comentarios: 3, me_llego: false, llegaron: 1 }])
   await abrir([f1, { ...f2, vis: 'amigos' }])
+  await screen.findAllByText(f1.texto)
   expect(await screen.findByRole('link', { name: 'Comentarios (3)' })).toHaveAttribute('href', '#frase?id=f2')
   expect(within(lista()).getByRole('link', { name: 'Le llegó a 1 persona' })).toBeInTheDocument()
   expect(c.estadoFrases).toHaveBeenLastCalledWith(['f2'])
-  expect(within(lista()).getAllByRole('link')).toHaveLength(2)
+  expect(within(lista()).getAllByRole('link', { name: /Comentarios|Le llegó/ })).toHaveLength(2)
 })

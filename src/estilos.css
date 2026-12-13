@@ -216,7 +216,7 @@ nav.tabs a{position:relative}
 .recomendado .head>div{display:grid;gap:4px;align-content:start;min-width:0}
 .recomendado h3{margin:0}
 .recomendado .quote{margin:0}
-.recomendado summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.recomendado summary{padding:10px 0;cursor:pointer;font-weight:600}
 .nuevo{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--primary);color:var(--on-primary);font-weight:700}
 .recorte{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .reporte blockquote{margin:0;padding-left:12px;border-left:3px solid var(--line);white-space:pre-wrap}
