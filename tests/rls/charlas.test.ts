@@ -252,6 +252,23 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('charlas y recomendaciones (r
     expect((await rpc(B, 'para_vos')).suspendida).toBe(false);
   });
 
+  it('la primera operación de una conexión nueva ya reconoce a la persona', async () => {
+    await amigar(A, B);
+    const nueva = new Client(env.DATABASE_URL_DEV.replace('-pooler', ''));
+    await nueva.connect();
+    try {
+      await nueva.query('begin');
+      await nueva.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: A.id, role: 'authenticated' })]);
+      await nueva.query('set local role authenticated');
+      expect((await nueva.query('select id from public.mis_lectores()')).rows).toEqual([{ id: B.id }]);
+      expect((await nueva.query('select public.usuario_actual() v')).rows).toEqual([{ v: A.id }]);
+      await nueva.query('rollback');
+      expect((await nueva.query('select public.usuario_actual() v')).rows).toEqual([{ v: null }]);
+    } finally {
+      await nueva.end();
+    }
+  });
+
   it('nadie lee ni escribe las tablas directo, y sin sesión no anda ninguna función', async () => {
     for (const t of ['comentarios', 'llegadas', 'lecturas', 'recomendaciones', 'respuestas', 'suspendidos']) {
       expect((await A.db.from(t).select('*')).error, t).not.toBeNull();
