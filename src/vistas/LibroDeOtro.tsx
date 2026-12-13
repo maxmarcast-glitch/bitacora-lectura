@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import AccionesFrase from '../componentes/AccionesFrase'
 import Estrellas from '../componentes/Estrellas'
 import Modal from '../componentes/Modal'
 import Tapa from '../componentes/Tapa'
 import { ESTADOS, fecha, pct } from '../lib/bitacora'
 import { sumarLibroDeOtro, YaEnBiblioteca } from '../lib/datos'
 import { esHttp } from '../lib/enlaces'
-import type { Ejemplar, Enlace, Frase } from '../lib/tipos'
+import type { Ejemplar, Enlace, EstadoFrase, Frase } from '../lib/tipos'
 
 // Links de otra persona: solo web, con el sitio siempre a la vista y sin cargar su imagen.
 export function LinkAjeno({ enlace }: { enlace: Enlace | null | undefined }) {
@@ -23,11 +24,12 @@ export function LinkAjeno({ enlace }: { enlace: Enlace | null | undefined }) {
 interface Props {
   ejemplar: Ejemplar
   frases: Frase[]
+  estados: Map<string, EstadoFrase>
   onCerrar: () => void
   avisar: (mensaje: string, error?: boolean) => void
 }
 
-export default function LibroDeOtro({ ejemplar: e, frases, onCerrar, avisar }: Props) {
+export default function LibroDeOtro({ ejemplar: e, frases, estados, onCerrar, avisar }: Props) {
   const [sumando, setSumando] = useState(false)
   const { libro } = e
   const fechas = [e.inicio ? `Empezado el ${fecha(e.inicio)}` : '', e.estado === 'leido' && e.fin ? `terminado el ${fecha(e.fin)}` : ''].filter(Boolean).join(', ')
@@ -78,6 +80,7 @@ export default function LibroDeOtro({ ejemplar: e, frases, onCerrar, avisar }: P
               <div key={f.id}>
                 <div className="dq"><p>{f.texto}{(f.pagina || f.nota) && <><br /><small>{[f.pagina ? `pág. ${f.pagina}` : '', f.nota].filter(Boolean).join(' · ')}</small></>}</p></div>
                 <LinkAjeno enlace={f.enlace} />
+                <AccionesFrase fraseId={f.id} estado={estados.get(f.id)} avisar={avisar} />
               </div>
             ))}
           </section>

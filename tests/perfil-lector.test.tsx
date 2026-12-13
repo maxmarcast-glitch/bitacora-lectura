@@ -54,8 +54,8 @@ describe('Perfil de otro lector', () => {
     const modal = screen.getByRole('dialog', { name: 'Emma' })
     for (const t of [/Me lo prestaron/, 'Gran final', 'Una frase de Emma']) expect(within(modal).getByText(t)).toBeInTheDocument()
     expect(modal.querySelectorAll('input, textarea, select')).toHaveLength(0)
-    expect(within(modal).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sumar a Por leer', 'Cerrar'])
-    expect(within(modal).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['https://a.test/x'])
+    expect(within(modal).getAllByRole('button').map((b) => b.textContent)).toEqual(['Me llegó', 'Sumar a Por leer', 'Cerrar'])
+    expect(within(modal).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['https://a.test/x', expect.stringMatching(/^#frase\?id=/)])
   })
 
   it('sumar un libro, y uno que ya está', async () => {
@@ -139,7 +139,7 @@ describe('Perfil de otro lector', () => {
     l.ejemplaresDe.mockResolvedValue([ejemplar('1', 'Emma', { enlaces: [{ url: 'https://a.test/x', titulo: {} as string }] })])
     montar()
     await userEvent.click(await screen.findByRole('button', { name: /Emma/ }))
-    expect(within(screen.getByRole('dialog')).getByRole('link')).toHaveTextContent('a.test')
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: /a\.test/ })).toBeInTheDocument()
   })
 
   it('bloquear pide confirmación y vuelve a Amigos; si falla, se queda y avisa', async () => {

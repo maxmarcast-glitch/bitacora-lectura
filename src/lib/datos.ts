@@ -1,5 +1,5 @@
 import { cliente } from './cliente'
-import type { CandidatoLibro, Ejemplar, Enlace, Frase, Libro, Perfil, Visibilidad } from './tipos'
+import type { CandidatoLibro, Ejemplar, Enlace, Frase, Libro, LibroRecomendado, Perfil, Visibilidad } from './tipos'
 
 async function idUsuario(): Promise<string> {
   const { data } = await cliente.auth.getSession()
@@ -193,14 +193,14 @@ export async function actualizarLibroManual(id: string, d: { titulo: string; aut
 
 // Suma a mi biblioteca («Por leer») un libro que vi en la de otra persona. Uno cargado a mano se copia:
 // si no, quien lo creó podría seguir cambiándolo.
-export async function sumarLibroDeOtro(e: Ejemplar): Promise<void> {
+export async function sumarLibroDeOtro(e: { libro_id: string; paginas: number; libro: Omit<LibroRecomendado, 'id'> }): Promise<void> {
   const { libro } = e
   const datos = { estado: 'porleer' as const, paginas: libro.paginas ?? e.paginas }
   if (libro.fuente !== 'manual') {
     await agregarEjemplar(e.libro_id, datos)
     return
   }
-  const clave = (l: Libro) => `${l.titulo.trim()}|${l.autor.trim()}`.toLocaleLowerCase()
+  const clave = (l: Pick<Libro, 'titulo' | 'autor'>) => `${l.titulo.trim()}|${l.autor.trim()}`.toLocaleLowerCase()
   const previo = (await listarEjemplares()).find((x) => clave(x.libro) === clave(libro))
   if (previo) throw new YaEnBiblioteca(previo.id)
   const copia = await crearLibroManual({ titulo: libro.titulo, autor: libro.autor, paginas: libro.paginas, tapa_url: libro.tapa_url })

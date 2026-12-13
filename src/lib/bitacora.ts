@@ -98,3 +98,6 @@ export function calcularResumen(ejemplares: Ejemplar[], frases: unknown[], anio:
     generos,
   }
 }
+
+// '2026-12-12T15:00:00Z' -> '12 dic, 12:00'
+export const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })

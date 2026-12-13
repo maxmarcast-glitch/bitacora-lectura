@@ -1,12 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bloquear, quitarAmistad, reportar } from '../lib/lectores'
-import type { Lector, MotivoReporte, Relacion } from '../lib/tipos'
+import type { Lector, Relacion } from '../lib/tipos'
 import Confirmar from './Confirmar'
-import Modal from './Modal'
-
-const MOTIVOS: [MotivoReporte, string][] = [
-  ['spam', 'Spam o propaganda'], ['ofensivo', 'Contenido ofensivo'], ['suplantacion', 'Se hace pasar por otra persona'], ['otro', 'Otro motivo'],
-]
+import Reportar from './Reportar'
 
 interface Props {
   lector: Lector
@@ -55,50 +51,7 @@ export default function MenuLector({ lector, onCambio, avisar }: Props) {
           texto={`¿Bloquear a ${nombre}? Dejan de verse los dos y se termina la amistad.`}
           onConfirmar={() => intentar(async () => { await bloquear(id); window.location.hash = '#amigos' })} />
       )}
-      {dialogo === 'reportar' && <Reportar lector={lector} avisar={avisar} onCerrar={cerrar} />}
+      {dialogo === 'reportar' && <Reportar titulo={`Reportar a ${nombre}`} nombre={nombre} enviar={(m, t) => reportar(id, m, t)} avisar={avisar} onCerrar={cerrar} />}
     </div>
-  )
-}
-
-function Reportar({ lector, avisar, onCerrar }: { lector: Lector; avisar: Props['avisar']; onCerrar: () => void }) {
-  const [motivo, setMotivo] = useState<MotivoReporte>('spam')
-  const [texto, setTexto] = useState('')
-  const [enviando, setEnviando] = useState(false)
-
-  async function enviar(e: FormEvent) {
-    e.preventDefault()
-    if (enviando) return
-    setEnviando(true)
-    try {
-      await reportar(lector.id, motivo, texto.trim())
-      avisar('Gracias. Lo vamos a revisar.')
-      onCerrar()
-    } catch (err) {
-      const limite = (err as { message?: string } | null)?.message === 'limite'
-      avisar(limite ? 'Ya mandaste muchos reportes hoy. Probá mañana.' : 'No se pudo. Probá de nuevo.', true)
-      setEnviando(false)
-    }
-  }
-
-  return (
-    <Modal titulo={`Reportar a ${lector.nombre}`} onCerrar={onCerrar}>
-      <form className="dlg" onSubmit={enviar}>
-        <h2>Reportar a {lector.nombre}</h2>
-        <fieldset className="opciones">
-          <legend>¿Qué pasó?</legend>
-          {MOTIVOS.map(([k, t]) => (
-            <label key={k}><input type="radio" name="motivo" checked={motivo === k} onChange={() => setMotivo(k)} />{t}</label>
-          ))}
-        </fieldset>
-        <label>Contanos más (opcional)
-          <textarea className="field" rows={3} maxLength={1000} value={texto} onChange={(e) => setTexto(e.target.value)} />
-        </label>
-        <p className="small" style={{ margin: 0 }}>{lector.nombre} no se entera de este reporte.</p>
-        <div className="actions">
-          <button type="button" className="btn text" onClick={onCerrar}>Cancelar</button>
-          <button type="submit" className="btn" disabled={enviando}>Enviar reporte</button>
-        </div>
-      </form>
-    </Modal>
   )
 }

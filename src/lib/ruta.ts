@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-export type Vista = 'biblioteca' | 'frases' | 'amigos' | 'lector' | 'resumen' | 'perfil' | 'configuracion' | 'importar'
-const VISTAS: Vista[] = ['biblioteca', 'frases', 'amigos', 'lector', 'resumen', 'perfil', 'configuracion', 'importar']
+export type Vista = 'biblioteca' | 'frases' | 'amigos' | 'lector' | 'frase' | 'recomendacion' | 'resumen' | 'perfil' | 'configuracion' | 'importar'
+const VISTAS: Vista[] = ['biblioteca', 'frases', 'amigos', 'lector', 'frase', 'recomendacion', 'resumen', 'perfil', 'configuracion', 'importar']
 
 export interface Ruta { vista: Vista; params: URLSearchParams }
 
@@ -34,4 +34,6 @@ export function redirigir(hash: string) {
 }
 
 export const hashAgregar = (vista: 'biblioteca' | 'frases') => `#${vista}?agregar=1`
+export const hashFrase = (id: string) => `#frase?id=${encodeURIComponent(id)}`
+export const hashRecomendacion = (id: string) => `#recomendacion?id=${encodeURIComponent(id)}`
 export const hashLector = (id: string) => `#lector?id=${encodeURIComponent(id)}`

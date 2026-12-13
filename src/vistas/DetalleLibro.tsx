@@ -7,6 +7,7 @@ import Tapa from '../componentes/Tapa'
 import { ESTADOS, fecha, hoy, pct } from '../lib/bitacora'
 import { actualizarEjemplar, actualizarFrase, agregarFrase, borrarFrase, listarFrasesDeEjemplar } from '../lib/datos'
 import type { Ejemplar, Frase, Visibilidad } from '../lib/tipos'
+import Recomendar from './Recomendar'
 import FormFrase, { type CamposFrase } from './FormFrase'
 
 interface Props {
@@ -25,6 +26,7 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
   const [pagina, setPagina] = useState(e.pagina_actual ? String(e.pagina_actual) : '')
   const { libro } = e
   const [frases, setFrases] = useState<Frase[] | null>(null)
+  const [recomendando, setRecomendando] = useState(false)
   const [formFrase, setFormFrase] = useState<'nueva' | Frase | null>(null)
 
   const cargarFrases = useCallback(async () => {
@@ -135,6 +137,11 @@ export default function DetalleLibro({ ejemplar: e, onCambio, onCerrar, onElimin
             <Estrellas valor={e.puntaje} onCambio={(n) => void cambiar({ puntaje: n })} />
           </div>
         )}
+
+        <div className="actions" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn tonal" type="button" onClick={() => setRecomendando(true)}>Recomendar a un amigo</button>
+        </div>
+        {recomendando && <Recomendar ejemplar={e} frases={frases ?? []} avisar={avisar} onCerrar={() => setRecomendando(false)} />}
 
         <SelectorVisibilidad etiqueta="Quién ve este libro" valor={e.vis} onCambio={(vis) => void cambiar({ vis, vis_manual: true })} />
 

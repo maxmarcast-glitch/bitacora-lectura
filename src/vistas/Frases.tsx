@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import AccionesFrase from '../componentes/AccionesFrase'
 import Enlaces from '../componentes/Enlaces'
 import SelectorVisibilidad from '../componentes/SelectorVisibilidad'
 import Toast, { type AvisoToast } from '../componentes/Toast'
+import { useEstadoFrases } from '../lib/useEstadoFrases'
 import { consumirParams, hashAgregar, redirigir, useRuta } from '../lib/ruta'
 import { normalizar } from '../lib/bitacora'
 import { actualizarFrase, agregarFrase, borrarFrase, listarEjemplares, listarFrases, type FraseConEjemplar } from '../lib/datos'
@@ -40,6 +42,8 @@ export default function Frases() {
   const [azarId, setAzarId] = useState<string | null>(null)
   const [aviso, setAviso] = useState<AvisoToast | null>(null)
   const [formulario, setFormulario] = useState<'nueva' | FraseConEjemplar | null>(null)
+
+  const estados = useEstadoFrases((frases ?? []).filter((f) => f.vis !== 'privado').map((f) => f.id))
 
   const recargar = useCallback(async () => {
     try {
@@ -177,6 +181,7 @@ export default function Frases() {
           <Cita frase={f} extra={<><button className="mini" type="button" onClick={() => void copiar(f)}>Copiar</button><VerLibro frase={f} /></>}>
             {f.enlace && <Enlaces valor={[f.enlace]} max={1} onCambio={(l) => cambiar(f, { enlace: l[0] ?? null })} />}
           </Cita>
+          {f.vis !== 'privado' && <AccionesFrase fraseId={f.id} estado={estados.get(f.id)} mia avisar={avisar} />}
           <div className="inline">
             <SelectorVisibilidad etiqueta="Quién ve esta frase" valor={f.vis} onCambio={(vis) => void cambiar(f, { vis })} />
             <button className="mini" type="button" aria-label="Editar frase" onClick={() => setFormulario(f)}>Editar</button>

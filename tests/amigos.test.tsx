@@ -9,6 +9,9 @@ const l = vi.hoisted(() => ({
 }))
 vi.mock('../src/lib/lectores', () => l)
 
+const c = vi.hoisted(() => ({ paraVos: vi.fn() }))
+vi.mock('../src/lib/charlas', () => c)
+
 import Amigos from '../src/vistas/Amigos'
 import BotonAmistad from '../src/componentes/BotonAmistad'
 
@@ -16,6 +19,7 @@ const lector = (id: string, nombre: string, relacion: Relacion, leyendo: string[
 
 beforeEach(() => {
   Object.values(l).forEach((f) => { if (typeof f === 'function') f.mockReset() })
+  c.paraVos.mockReset().mockResolvedValue({ suspendida: false, items: [] })
   l.misLectores.mockResolvedValue([])
   l.buscarLectores.mockResolvedValue([])
 })
@@ -146,5 +150,61 @@ describe('Amigos', () => {
     l.buscarLectores.mockRejectedValue(new Error('x'))
     await userEvent.type(campo, 'z')
     expect(await screen.findByText('No se pudo buscar. Probá de nuevo.')).toBeInTheDocument()
+  })
+})
+
+describe('Para vos', () => {
+  const item = (extra: object) => ({ tipo: 'recomendacion', id: 'r1', mia: false, respuesta: false, nuevo: true, fecha: '2026-12-12T15:00:00Z', titulo: 'Emma', texto: 'Leelo', persona: { id: 'u2', nombre: 'Bea', foto_url: null }, ...extra })
+
+  it('dice quién hizo qué, marca lo nuevo y lleva a cada charla', async () => {
+    c.paraVos.mockResolvedValue({ suspendida: false, items: [
+      item({}), item({ id: 'r2', mia: true, respuesta: true, nuevo: false }), item({ tipo: 'comentario', id: 'f1', mia: true }), item({ tipo: 'comentario', id: 'f2' }),
+    ] })
+    render(<Amigos />)
+    const enlaces = within(await screen.findByRole('region', { name: 'Para vos' })).getAllByRole('link')
+    expect(enlaces.map((a) => a.getAttribute('href'))).toEqual(['#recomendacion?id=r1', '#recomendacion?id=r2', '#frase?id=f1', '#frase?id=f2'])
+    const dice = [/Bea te recomendó «Emma»/, /Bea te escribió sobre «Emma»/, /Bea comentó tu frase de «Emma»/, /Bea contestó en su frase de «Emma»/]
+    enlaces.forEach((a, i) => expect(a).toHaveTextContent(dice[i]))
+    expect(enlaces.map((a) => /Nuevo/.test(a.textContent ?? ''))).toEqual([true, false, true, true])
+  })
+
+  it('sin novedades no aparece, y si falla el resto sigue andando', async () => {
+    c.paraVos.mockRejectedValue(new Error('x'))
+    l.misLectores.mockResolvedValue([lector('u2', 'Bea', 'amigo')])
+    render(<Amigos />)
+    expect(await screen.findByText('Bea')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Para vos' })).toBeNull()
+  })
+
+  it('una cuenta suspendida lo ve explicado', async () => {
+    c.paraVos.mockResolvedValue({ suspendida: true, items: [] })
+    render(<Amigos />)
+    expect(await screen.findByText(/Tu cuenta está suspendida/)).toBeInTheDocument()
+  })
+})
+
+describe('Teclado', () => {
+  it('al responder, el resultado se anuncia y el foco no se pierde', async () => {
+    l.buscarLectores.mockResolvedValue([lector('u2', 'Bea', 'ninguna')])
+    l.pedirAmistad.mockResolvedValue('enviada')
+    render(<Amigos />)
+    await userEvent.type(await screen.findByRole('searchbox'), 'be')
+    const boton = await screen.findByRole('button', { name: 'Agregar a Bea' })
+    boton.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Le mandaste un pedido a Bea.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancelar pedido a Bea' })).toHaveFocus())
+  })
+
+  it('si la persona se va de la lista, el foco va al título', async () => {
+    l.misLectores.mockResolvedValueOnce([lector('u2', 'Bea', 'recibida')]).mockResolvedValue([])
+    l.responderAmistad.mockResolvedValue('ninguna')
+    render(<Amigos />)
+    const boton = await screen.findByRole('button', { name: 'Rechazar a Bea' })
+    boton.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Rechazaste el pedido de Bea.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Rechazar a Bea' })).toBeNull())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Amigos', level: 2 })).toHaveFocus())
   })
 })

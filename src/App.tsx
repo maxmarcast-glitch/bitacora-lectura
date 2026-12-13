@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react'
 import { redirigir, useRuta } from './lib/ruta'
 import { cliente, useSesion } from './lib/cliente'
 import { obtenerPerfil } from './lib/datos'
+import { paraVos } from './lib/charlas'
 import { CAMBIO_AMIGOS, misLectores } from './lib/lectores'
 import type { Perfil as PerfilT } from './lib/tipos'
 import Ingreso from './vistas/Ingreso'
 import Biblioteca from './vistas/Biblioteca'
 import Frases from './vistas/Frases'
 import Amigos from './vistas/Amigos'
+import Charla from './vistas/Charla'
+import Recomendacion from './vistas/Recomendacion'
 import PerfilLector from './vistas/PerfilLector'
 import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
@@ -23,15 +26,18 @@ const ICONOS: Record<'biblioteca' | 'frases' | 'amigos' | 'resumen', string> = {
 }
 const SECCIONES: [keyof typeof ICONOS, string][] = [['biblioteca', 'Biblioteca'], ['frases', 'Frases'], ['amigos', 'Amigos'], ['resumen', 'Resumen']]
 
-// Cuántas personas esperan que las acepte. Se relee al cambiar una amistad y al volver a la pestaña; si falla, queda como estaba.
-function usePedidos(activo: boolean): number {
-  const [cuantos, setCuantos] = useState(0)
+// Cuántas personas esperan que las acepte y cuántas novedades hay sin leer. Se relee al cambiar una amistad,
+// al leer una charla y al volver a la pestaña; si una consulta falla, ese número queda como estaba.
+function usePendientes(activo: boolean): { pedidos: number; novedades: number } {
+  const [pedidos, setPedidos] = useState(0)
+  const [novedades, setNovedades] = useState(0)
   useEffect(() => {
     if (!activo) return
     let turno = 0
     const leer = () => {
       const mio = ++turno
-      misLectores().then((l) => { if (mio === turno) setCuantos(l.filter((x) => x.relacion === 'recibida').length) }).catch(() => {})
+      misLectores().then((l) => { if (mio === turno) setPedidos(l.filter((x) => x.relacion === 'recibida').length) }).catch(() => {})
+      paraVos().then((p) => { if (mio === turno) setNovedades(p.items.filter((x) => x.nuevo).length) }).catch(() => {})
     }
     const alVolver = () => { if (document.visibilityState === 'visible') leer() }
     leer()
@@ -39,12 +45,13 @@ function usePedidos(activo: boolean): number {
     document.addEventListener('visibilitychange', alVolver)
     return () => {
       turno = -1
-      setCuantos(0)
+      setPedidos(0)
+      setNovedades(0)
       window.removeEventListener(CAMBIO_AMIGOS, leer)
       document.removeEventListener('visibilitychange', alVolver)
     }
   }, [activo])
-  return cuantos
+  return { pedidos, novedades }
 }
 
 export default function App() {
@@ -69,7 +76,9 @@ export default function App() {
     return () => { vigente = false }
   }, [idUsuario])
 
-  const pedidos = usePedidos(!!perfil)
+  const { pedidos, novedades } = usePendientes(!!perfil)
+  const pendientes = pedidos + novedades
+  const detalle = [pedidos && `${pedidos} ${pedidos === 1 ? 'pedido' : 'pedidos'}`, novedades && `${novedades} ${novedades === 1 ? 'novedad' : 'novedades'}`].filter(Boolean).join(' y ')
 
   // Los enlaces viejos a #perfil llevan a Configuración (sin sumar una entrada al historial).
   const redirigirPerfil = !!perfil && vistaRuta === 'perfil'
@@ -97,11 +106,11 @@ export default function App() {
           <h1 className="brand">Bitácora <span>de lectura</span></h1>
           <nav className="tabs" aria-label="Secciones">
             {SECCIONES.map(([v, texto]) => (
-              <a key={v} href={`#${v}`} aria-current={vista === v || (v === 'amigos' && vista === 'lector') ? 'page' : undefined}
-                aria-label={v === 'amigos' && pedidos ? `Amigos, ${pedidos} ${pedidos === 1 ? 'pedido' : 'pedidos'}` : undefined}>
+              <a key={v} href={`#${v}`} aria-current={vista === v || (v === 'amigos' && ['lector', 'frase', 'recomendacion'].includes(vista)) ? 'page' : undefined}
+                aria-label={v === 'amigos' && detalle ? `Amigos, ${detalle}` : undefined}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={ICONOS[v]} /></svg>
                 {texto}
-                {v === 'amigos' && pedidos > 0 && <span className="cuantos">{pedidos}</span>}
+                {v === 'amigos' && pendientes > 0 && <span className="cuantos">{pendientes}</span>}
               </a>
             ))}
           </nav>
@@ -113,6 +122,8 @@ export default function App() {
           : (vista === 'configuracion' || vista === 'perfil') && perfil ? <Configuracion perfil={perfil} onGuardado={setPerfil} />
             : vista === 'amigos' ? <Amigos />
             : vista === 'lector' ? <PerfilLector id={params.get('id') ?? ''} miId={usuario.id} />
+            : vista === 'frase' ? <Charla key={params.get('id')} id={params.get('id') ?? ''} />
+            : vista === 'recomendacion' ? <Recomendacion key={params.get('id')} id={params.get('id') ?? ''} />
             : vista === 'frases' ? <Frases />
               : vista === 'resumen' ? <Resumen />
                 : vista === 'importar' ? <Importar /> : <Biblioteca visNotas={perfil?.vis_defaults?.notas} />}

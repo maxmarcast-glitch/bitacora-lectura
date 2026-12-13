@@ -115,12 +115,12 @@ describe('Navegación: barra y avatar', () => {
   })
 
   it('el avatar muestra la foto del perfil', async () => {
-    await montar('#biblioteca', [dune], { ...perfil, foto_url: 'https://x.test/a.jpg' })
-    expect(within(screen.getByRole('button', { name: 'Tu cuenta' })).getByRole('presentation', { hidden: true })).toHaveAttribute('src', 'https://x.test/a.jpg')
+    await montar('#biblioteca', [dune], { ...perfil, foto_url: 'https://covers.openlibrary.org/a.jpg' })
+    expect(within(screen.getByRole('button', { name: 'Tu cuenta' })).getByRole('presentation', { hidden: true })).toHaveAttribute('src', 'https://covers.openlibrary.org/a.jpg')
   })
 
   it('si la foto no carga vuelve a las iniciales, y reintenta si cambia la URL', async () => {
-    await montar('#biblioteca', [dune], { ...perfil, foto_url: 'https://x.test/rota.jpg' })
+    await montar('#biblioteca', [dune], { ...perfil, foto_url: 'https://covers.openlibrary.org/rota.jpg' })
     const av = screen.getByRole('button', { name: 'Tu cuenta' })
     fireEvent.error(within(av).getByRole('presentation', { hidden: true }))
     expect(av).toHaveTextContent('AP')
@@ -252,6 +252,10 @@ describe('Navegación: Ver libro', () => {
   })
 })
 
+const ch = vi.hoisted(() => ({ paraVos: vi.fn(), estadoFrases: async () => [], recomendar: vi.fn(), meLlego: vi.fn(), verCharla: vi.fn(async () => null), verRecomendacion: vi.fn(async () => null) }))
+vi.mock('../src/lib/charlas', () => ch)
+beforeEach(() => { ch.paraVos.mockReset().mockResolvedValue({ suspendida: false, items: [] }) })
+
 describe('Navegación: pedidos de amistad', () => {
   const pedido = (id: string, relacion = 'recibida') => ({ id, nombre: 'P' + id, foto_url: null, bio: '', relacion, leyendo: [] })
 
@@ -269,5 +273,19 @@ describe('Navegación: pedidos de amistad', () => {
     l.misLectores.mockRejectedValue(new Error('x'))
     await montar('#biblioteca')
     expect(screen.getByRole('link', { name: 'Amigos' })).toHaveTextContent(/^Amigos$/)
+  })
+
+  it('el número suma pedidos y novedades sin leer', async () => {
+    l.misLectores.mockResolvedValue([pedido('1')])
+    ch.paraVos.mockResolvedValue({ suspendida: false, items: [{ nuevo: true }, { nuevo: true }, { nuevo: false }] })
+    await montar('#biblioteca')
+    expect(await screen.findByRole('link', { name: 'Amigos, 1 pedido y 2 novedades' })).toHaveTextContent('3')
+  })
+
+  it.each(['frase', 'recomendacion'])('#%s abre su pantalla con Amigos marcado', async (v) => {
+    l.misLectores.mockResolvedValue([])
+    await montar(`#${v}?id=x`)
+    expect(await screen.findByText(/ya no está disponible/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Amigos' })).toHaveAttribute('aria-current', 'page')
   })
 })

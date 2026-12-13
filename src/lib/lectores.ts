@@ -1,23 +1,9 @@
 // Otras personas: buscarlas, hacerse amigos, bloquear y reportar. Todo pasa por funciones de la base.
-import { cliente } from './cliente'
+import { cambiar, llamar } from './rpc'
 import type { Bloqueado, Lector, MotivoReporte, Relacion, Reporte } from './tipos'
 
 export { ejemplaresDe, frasesDe } from './datos'
-
-// Evento de window que sale después de cada cambio de amistad (lo escucha el número de la barra).
-export const CAMBIO_AMIGOS = 'bitacora:amigos'
-
-async function llamar<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await cliente.rpc(fn, args)
-  if (error) throw error
-  return data as T
-}
-
-async function cambiar<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  const r = await llamar<T>(fn, args)
-  window.dispatchEvent(new Event(CAMBIO_AMIGOS))
-  return r
-}
+export { CAMBIO_AMIGOS } from './rpc'
 
 export async function buscarLectores(texto: string): Promise<Lector[]> {
   const limpio = texto.trim()

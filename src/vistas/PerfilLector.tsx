@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEstadoFrases } from '../lib/useEstadoFrases'
+import AccionesFrase from '../componentes/AccionesFrase'
 import Avatar from '../componentes/Avatar'
 import BotonAmistad from '../componentes/BotonAmistad'
 import Estrellas from '../componentes/Estrellas'
@@ -60,6 +62,8 @@ function Contenido({ id, miId }: Props) {
     void cargar()
   }
 
+  const estados = useEstadoFrases((datos?.frases ?? []).map((f) => f.id))
+
   if (soyYo) return null
   if (datos === null) return <div className="empty"><p>No encontramos a esta persona.</p><a className="btn tonal" href="#amigos">Ir a Amigos</a></div>
   const espera = fallo
@@ -115,14 +119,14 @@ function Contenido({ id, miId }: Props) {
               <article key={f.id} className="quote">
                 <blockquote>{f.texto}</blockquote>
                 {f.nota && <div className="nota">{f.nota}</div>}
-                <footer><span><b>{f.ejemplar.libro.titulo}</b>{f.pagina ? `, pág. ${f.pagina}` : ''}</span></footer>
+                <footer><span><b>{f.ejemplar.libro.titulo}</b>{f.pagina ? `, pág. ${f.pagina}` : ''}</span><AccionesFrase fraseId={f.id} estado={estados.get(f.id)} avisar={avisar} /></footer>
               </article>
             ))}
           </div>
         </section>
       )}
       {releyendo ? espera : !libros.length && !frases.length && <div className="empty"><p>Todavía no compartió nada con vos.</p></div>}
-      {elegido && <LibroDeOtro key={elegido.id} ejemplar={elegido} frases={frases.filter((f) => f.ejemplar_id === elegido.id)} avisar={avisar} onCerrar={() => setAbierto(null)} />}
+      {elegido && <LibroDeOtro key={elegido.id} ejemplar={elegido} frases={frases.filter((f) => f.ejemplar_id === elegido.id)} estados={estados} avisar={avisar} onCerrar={() => setAbierto(null)} />}
       <Toast aviso={aviso} onCerrar={() => setAviso(null)} />
     </div>
   )

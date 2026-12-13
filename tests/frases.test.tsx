@@ -12,6 +12,9 @@ const d = vi.hoisted(() => ({
 }))
 vi.mock('../src/lib/datos', () => d)
 
+const c = vi.hoisted(() => ({ estadoFrases: vi.fn() }))
+vi.mock('../src/lib/charlas', () => c)
+
 import Frases from '../src/vistas/Frases'
 import type { Ejemplar, Frase } from '../src/lib/tipos'
 
@@ -45,6 +48,7 @@ let azar: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   Object.values(d).forEach((f) => f.mockReset())
   d.listarEjemplares.mockResolvedValue([dune, ficciones])
+  c.estadoFrases.mockReset().mockResolvedValue([])
   azar = vi.spyOn(Math, 'random')
 })
 afterEach(() => azar.mockRestore())
@@ -369,4 +373,13 @@ describe('Frases: Ver libro', () => {
     expect(await screen.findByRole('dialog', { name: 'Agregar frase' })).toBeInTheDocument()
     expect(window.location.hash).toBe('#frases')
   })
+})
+
+it('solo las frases compartidas tienen charla, con cuántos comentarios y a cuántos les llegó', async () => {
+  c.estadoFrases.mockResolvedValue([{ id: 'f2', comentarios: 3, me_llego: false, llegaron: 1 }])
+  await abrir([f1, { ...f2, vis: 'amigos' }])
+  expect(await screen.findByRole('link', { name: 'Comentarios (3)' })).toHaveAttribute('href', '#frase?id=f2')
+  expect(within(lista()).getByRole('link', { name: 'Le llegó a 1 persona' })).toBeInTheDocument()
+  expect(c.estadoFrases).toHaveBeenLastCalledWith(['f2'])
+  expect(within(lista()).getAllByRole('link')).toHaveLength(2)
 })

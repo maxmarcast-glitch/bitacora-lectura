@@ -5,6 +5,9 @@ import { vi } from 'vitest'
 const l = vi.hoisted(() => ({ misLectores: vi.fn(), misBloqueados: vi.fn(), reportesAdmin: vi.fn(), quitarAmistad: vi.fn(), desbloquear: vi.fn() }))
 vi.mock('../src/lib/lectores', () => l)
 
+const c = vi.hoisted(() => ({ moderar: vi.fn() }))
+vi.mock('../src/lib/charlas', () => c)
+
 import ConfigAmigos from '../src/vistas/ConfigAmigos'
 
 const persona = (id: string, nombre: string, relacion = 'amigo') => ({ id, nombre, foto_url: null, bio: '', relacion, leyendo: [] })
@@ -13,6 +16,7 @@ const avisar = vi.fn()
 beforeEach(() => {
   Object.values(l).forEach((f) => f.mockReset().mockResolvedValue([]))
   avisar.mockReset()
+  c.moderar.mockReset().mockResolvedValue(undefined)
 })
 
 describe('Configuración: amigos', () => {
@@ -64,5 +68,25 @@ describe('Configuración: amigos', () => {
     render(<ConfigAmigos avisar={avisar} />)
     expect(await screen.findByText('No pudimos cargar tus amigos. Recargá la página.')).toBeInTheDocument()
     expect(await screen.findByText('Dani')).toBeInTheDocument()
+  })
+
+  it('modera un reporte: borrar y suspender piden confirmación, archivar y levantar no', async () => {
+    const r = { id: 'r1', creado: '2026-12-12T10:00:00Z', motivo: 'ofensivo', texto: '', de_nombre: 'Bea', sobre_id: 'u5', sobre_nombre: 'Eva', tipo: 'comentario', contenido: 'algo feo', sigue: true, suspendida: false }
+    l.reportesAdmin.mockResolvedValueOnce([r]).mockResolvedValueOnce([{ ...r, sigue: false }]).mockResolvedValueOnce([{ ...r, sigue: false, suspendida: true }]).mockResolvedValueOnce([{ ...r, sigue: false }]).mockResolvedValue([])
+    render(<ConfigAmigos avisar={avisar} />)
+    expect(await screen.findByText('algo feo')).toBeInTheDocument()
+    const confirmar = (n: string) => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: n }))
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar lo reportado' }))
+    expect(c.moderar).not.toHaveBeenCalled()
+    await confirmar('Borrar')
+    expect(await screen.findByText(/Ya se borró/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Suspender cuenta' }))
+    expect(c.moderar).toHaveBeenCalledTimes(1)
+    await confirmar('Suspender')
+    await userEvent.click(await screen.findByRole('button', { name: 'Levantar suspensión' }))
+    await screen.findByRole('button', { name: 'Suspender cuenta' })
+    await userEvent.click(screen.getByRole('button', { name: 'Archivar reporte' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Reportes' })).toBeNull())
+    expect(c.moderar.mock.calls.map((x) => x[1])).toEqual(['borrar', 'suspender', 'levantar', 'archivar'])
   })
 })

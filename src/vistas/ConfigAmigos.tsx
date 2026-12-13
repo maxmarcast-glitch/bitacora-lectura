@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import Avatar from '../componentes/Avatar'
 import Confirmar from '../componentes/Confirmar'
+import { moderar } from '../lib/charlas'
 import { desbloquear, misBloqueados, misLectores, quitarAmistad, reportesAdmin } from '../lib/lectores'
 import { hashLector } from '../lib/ruta'
-import type { Bloqueado, Lector, MotivoReporte, Reporte } from '../lib/tipos'
+import type { AccionModerar, Bloqueado, Lector, MotivoReporte, Reporte } from '../lib/tipos'
 
 const MOTIVO: Record<MotivoReporte, string> = { spam: 'Spam o propaganda', ofensivo: 'Contenido ofensivo', suplantacion: 'Se hace pasar por otra persona', otro: 'Otro motivo' }
+
+const QUE: Record<Reporte['tipo'], string> = { persona: '', comentario: 'un comentario', recomendacion: 'una recomendación', respuesta: 'un mensaje' }
 
 // Cada lista se carga por su cuenta: si una falla, las demás y el resto de Configuración siguen andando.
 export default function ConfigAmigos({ avisar }: { avisar: (mensaje: string, error?: boolean) => void }) {
@@ -14,6 +17,8 @@ export default function ConfigAmigos({ avisar }: { avisar: (mensaje: string, err
   const [bloqueados, setBloqueados] = useState<Bloqueado[]>([])
   const [reportes, setReportes] = useState<Reporte[]>([])
   const [eliminar, setEliminar] = useState<Lector | null>(null)
+
+  const [confirmar, setConfirmar] = useState<{ reporte: Reporte; accion: 'borrar' | 'suspender' } | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -26,6 +31,11 @@ export default function ConfigAmigos({ avisar }: { avisar: (mensaje: string, err
   async function intentar(accion: () => Promise<unknown>, listo: () => void): Promise<boolean> {
     try { await accion(); listo(); return true } catch { avisar('No se pudo. Probá de nuevo.', true); return false }
   }
+
+  const hacer = (r: Reporte, accion: AccionModerar) => intentar(async () => {
+    await moderar(r.id, accion)
+    setReportes(await reportesAdmin())
+  }, () => {})
 
   const persona = (x: Bloqueado) => <span className="persona-dato"><Avatar nombre={x.nombre} foto={x.foto_url} /><b>{x.nombre}</b></span>
 
@@ -70,13 +80,28 @@ export default function ConfigAmigos({ avisar }: { avisar: (mensaje: string, err
           <ul className="personas">
             {reportes.map((r) => (
               <li key={r.id} className="reporte">
-                <span><a href={hashLector(r.sobre_id)}>{r.sobre_nombre || 'Cuenta sin nombre'}</a>: {MOTIVO[r.motivo]}</span>
+                <span><a href={hashLector(r.sobre_id)}>{r.sobre_nombre || 'Cuenta sin nombre'}</a>: {MOTIVO[r.motivo]}{QUE[r.tipo] && ` en ${QUE[r.tipo]}`}</span>
+                {r.contenido && <blockquote>{r.contenido}</blockquote>}
                 {r.texto && <p>{r.texto}</p>}
-                <span className="small">Lo reportó {r.de_nombre || 'alguien'} el {new Date(r.creado).toLocaleDateString('es-AR')}</span>
+                <span className="small">Lo reportó {r.de_nombre || 'alguien'} el {new Date(r.creado).toLocaleDateString('es-AR')}{QUE[r.tipo] && !r.sigue && '. Ya se borró.'}{r.suspendida && ' Cuenta suspendida.'}</span>
+                <span className="inline">
+                  {r.sigue && <button type="button" className="mini" onClick={() => setConfirmar({ reporte: r, accion: 'borrar' })}>Borrar lo reportado</button>}
+                  {r.suspendida
+                    ? <button type="button" className="mini" onClick={() => void hacer(r, 'levantar')}>Levantar suspensión</button>
+                    : <button type="button" className="mini" onClick={() => setConfirmar({ reporte: r, accion: 'suspender' })}>Suspender cuenta</button>}
+                  <button type="button" className="mini" onClick={() => void hacer(r, 'archivar')}>Archivar reporte</button>
+                </span>
               </li>
             ))}
           </ul>
         </section>
+      )}
+
+      {confirmar && (
+        <Confirmar titulo={confirmar.accion === 'borrar' ? 'Borrar contenido' : 'Suspender cuenta'} accion={confirmar.accion === 'borrar' ? 'Borrar' : 'Suspender'}
+          texto={confirmar.accion === 'borrar' ? `¿Borrar ${QUE[confirmar.reporte.tipo]} de ${confirmar.reporte.sobre_nombre}? No se puede deshacer.`
+            : `¿Suspender la cuenta de ${confirmar.reporte.sobre_nombre}? Nadie ve lo suyo ni puede ver lo de otros. Lo podés levantar cuando quieras.`}
+          onCerrar={() => setConfirmar(null)} onConfirmar={() => hacer(confirmar.reporte, confirmar.accion)} />
       )}
 
       {eliminar && (

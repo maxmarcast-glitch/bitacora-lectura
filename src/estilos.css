@@ -198,3 +198,25 @@ nav.tabs a{position:relative}
 .reporte a{color:var(--primary);font-weight:700}
 .titulo-vista{font-family:var(--f-display);font-size:1.4rem;margin:0 0 12px}
 .amigos .empty{margin-bottom:16px}
+.mini[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.charla .quote{margin-bottom:16px}
+.persona-mini{display:inline-flex;gap:10px;align-items:center;min-height:44px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.persona-mini:hover b{text-decoration:underline}
+.persona-mini .persona-foto,.hilo .persona-foto,.opciones .persona-foto{width:36px;height:36px;font-size:.85rem}
+.hilo ul{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:14px}
+.hilo li{display:flex;gap:12px;align-items:flex-start}
+.hilo li>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.hilo li p{margin:2px 0 6px;white-space:pre-wrap}
+.hilo li a{color:var(--primary);font-weight:700}
+.hilo form{display:grid;gap:8px}
+.hilo form .field{width:100%;margin-top:6px}
+.hilo form p{margin:0}
+.recomendado{display:grid;gap:12px;overflow-wrap:anywhere}
+.recomendado .head{display:flex;gap:14px}
+.recomendado .head>div{display:grid;gap:4px;align-content:start;min-width:0}
+.recomendado h3{margin:0}
+.recomendado .quote{margin:0}
+.recomendado summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.nuevo{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--primary);color:var(--on-primary);font-weight:700}
+.recorte{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.reporte blockquote{margin:0;padding-left:12px;border-left:3px solid var(--line);white-space:pre-wrap}

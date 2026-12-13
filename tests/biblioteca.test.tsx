@@ -110,11 +110,11 @@ describe('Biblioteca: lista', () => {
 
   it('con tapa muestra la imagen perezosa y cae al lomo si falla', async () => {
     const conTapa = ej('8', 'Con tapa', {})
-    conTapa.libro.tapa_url = 'https://x.test/t.jpg'
+    conTapa.libro.tapa_url = 'https://books.google.com/t.jpg'
     await abrir([conTapa])
     await screen.findByText('Con tapa')
     const img = document.querySelector('img')!
-    expect(img).toHaveAttribute('src', 'https://x.test/t.jpg')
+    expect(img).toHaveAttribute('src', 'https://books.google.com/t.jpg')
     expect(img).toHaveAttribute('loading', 'lazy')
     img.dispatchEvent(new Event('error'))
     await waitFor(() => expect(document.querySelector('img')).toBeNull())

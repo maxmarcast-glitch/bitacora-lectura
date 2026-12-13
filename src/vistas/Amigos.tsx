@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import BotonAmistad from '../componentes/BotonAmistad'
 import FilaLector from '../componentes/FilaLector'
+import ParaVos from '../componentes/ParaVos'
 import Toast, { type AvisoToast } from '../componentes/Toast'
+import { paraVos } from '../lib/charlas'
 import { buscarLectores, misLectores } from '../lib/lectores'
-import type { Lector, Relacion } from '../lib/tipos'
+import type { Lector, ParaVos as ParaVosT, Relacion } from '../lib/tipos'
 
 const ESPERA_MS = 300
 
 export default function Amigos() {
   const [lista, setLista] = useState<Lector[] | null>(null)
+  const [novedades, setNovedades] = useState<ParaVosT | null>(null)
   const [fallo, setFallo] = useState(false)
   const [q, setQ] = useState('')
   const [resultados, setResultados] = useState<Lector[] | null>(null)
@@ -18,6 +21,7 @@ export default function Amigos() {
 
   const recargar = useCallback(async () => {
     const turno = ++pedido.current
+    paraVos().then((p) => { if (turno === pedido.current) setNovedades(p) }).catch(() => {}) // sin novedades el resto anda igual
     try {
       const nueva = await misLectores()
       if (turno === pedido.current) { setLista(nueva); setFallo(false) }
@@ -74,8 +78,10 @@ export default function Amigos() {
 
   return (
     <div className="amigos">
-      <h2>Amigos</h2>
+      <h2 tabIndex={-1} data-foco>Amigos</h2>
+      {novedades?.suspendida && <p className="err" role="alert">Tu cuenta está suspendida. Tu Bitácora sigue acá, pero no podés ver a otras personas ni ellas a vos.</p>}
       {grupo('Te quieren agregar', de('recibida'))}
+      <ParaVos items={novedades?.items ?? []} />
 
       <section className="panel" aria-label="Buscar">
         <label htmlFor="buscar-lectores">Buscar lectores</label>
