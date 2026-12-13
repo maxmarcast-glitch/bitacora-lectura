@@ -1,6 +1,6 @@
 # Amigos y perfiles: diseño (etapa 2, entrega 1)
 
-Parte de `2026-12-10-red-de-lectores-design.md`. Estado: **esperando aprobación de Maxi**.
+Parte de `2026-12-10-red-de-lectores-design.md`. Estado: **aprobado por Maxi y publicado el 2026-12-12**.
 
 ## Para qué
 
