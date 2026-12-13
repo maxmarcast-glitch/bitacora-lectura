@@ -319,7 +319,8 @@ describe.skipIf(!baseUrl)('esquema y RLS (rama dev)', () => {
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r'`);
       expect(rows.map((r) => r.relname).sort()).toEqual([
-        'administradores', 'amistades', 'bloqueos', 'ejemplares', 'frases', 'libros', 'notas', 'perfiles', 'reportes', 'schema_migrations',
+        'administradores', 'amistades', 'bloqueos', 'comentarios', 'ejemplares', 'frases', 'lecturas', 'libros', 'llegadas', 'notas', 'perfiles',
+        'recomendaciones', 'reportes', 'respuestas', 'schema_migrations', 'suspendidos',
       ]);
       for (const r of rows) {
         expect(r.relrowsecurity, r.relname).toBe(true);
