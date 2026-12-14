@@ -1,6 +1,6 @@
 # Grupos de lectura
 
-Estado: **esperando la aprobación de Maxi.** Reemplaza la sección "Clubes de lectura" del diseño del 2026-12-10 y se adelanta a la entrega 3 de Compartir (muro, avisos, WhatsApp).
+Estado: **aprobado por Maxi el 2026-12-14.** Reemplaza la sección "Clubes de lectura" del diseño del 2026-12-10 y se adelanta a la entrega 3 de Compartir (muro, avisos, WhatsApp).
 
 ## Por qué
 

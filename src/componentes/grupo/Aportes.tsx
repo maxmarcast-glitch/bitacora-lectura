@@ -111,6 +111,8 @@ function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Prop
   const mia = r.mi_lectura!
   const texto = borradores.nuevo ?? ''
   const setTexto = (t: string) => setBorrador('nuevo', t)
+  // Plegado para que lo compartido quede a la vista; abierto si había algo a medio escribir.
+  const [abierto, setAbierto] = useState(!!texto)
   const [tipo, setTipo] = useState<TipoAporte>('frase')
   const [comentario, setComentario] = useState('')
   const [pagina, setPagina] = useState('')
@@ -152,7 +154,9 @@ function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Prop
 
   const esFrase = tipo === 'frase'
   return (
-    <form className="panel compartir" noValidate onSubmit={enviar} aria-label="Compartir con el grupo">
+    <details className="panel compartir-caja" open={abierto} onToggle={(e) => setAbierto(e.currentTarget.open)}>
+    <summary>Compartir algo</summary>
+    <form className="compartir" noValidate onSubmit={enviar} aria-label="Compartir con el grupo">
       <div role="group" aria-label="Qué querés compartir" className="chips">
         {TIPOS.map(([k, t]) => <button key={k} type="button" className="chip" aria-pressed={tipo === k} onClick={() => setTipo(k)}>{t}</button>)}
       </div>
@@ -173,5 +177,6 @@ function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Prop
       {error && <p className="err" role="alert">{error}</p>}
       <div className="actions"><button type="submit" className="btn" disabled={enviando}>Compartir</button></div>
     </form>
+    </details>
   )
 }

@@ -244,7 +244,14 @@ nav.tabs a{position:relative}
 .compartir .chip{min-height:44px}
 .compartir label{margin:0}
 .aportes .panel{margin:0}
-.aportes .compartir,.aportes>p.panel{margin-bottom:16px}
+.aportes .compartir-caja,.aportes>p.panel{margin-bottom:16px}
+.compartir-caja>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:700;color:var(--primary);cursor:pointer;list-style:none}
+.compartir-caja>summary::-webkit-details-marker{display:none}
+.compartir-caja>summary::after{content:"+";font-size:1.5rem;line-height:1}
+.compartir-caja[open]>summary::after{content:"\2212"}
+.compartir-caja[open]>form{margin-top:8px}
+.lectura .small a{display:inline-block;padding:8px 0}
+.personas+.btn{margin-top:12px}
 .aporte{display:grid;gap:10px}
 .aporte header{display:flex;gap:12px;align-items:center}
 .aporte header .persona-foto{width:36px;height:36px;font-size:.85rem}
