@@ -209,6 +209,38 @@ describe('Agregar libro: elegir un candidato', () => {
     expect(d.agregarEjemplar).toHaveBeenCalledWith('L1', expect.objectContaining({ estado: 'leyendo', paginas: 635 }))
   })
 
+  it('deja corregir las páginas según la edición propia antes de agregar un libro leído', async () => {
+    d.asegurarLibro.mockResolvedValue({ id: 'L1' })
+    d.agregarEjemplar.mockResolvedValue({ id: 'e1' })
+    const { u } = await elegir(rayuela)
+    const campo = screen.getByLabelText('Páginas de tu edición')
+    expect(campo).toHaveValue(635)
+    await u.clear(campo)
+    await u.type(campo, '736')
+    await u.selectOptions(screen.getByLabelText('Estado'), 'leido')
+    await u.click(screen.getByRole('button', { name: 'Agregar a mi biblioteca' }))
+    await waitFor(() => expect(d.agregarEjemplar).toHaveBeenCalled())
+    expect(d.agregarEjemplar.mock.calls[0][1]).toMatchObject({ estado: 'leido', paginas: 736, pagina_actual: 736 })
+    expect(d.asegurarLibro).toHaveBeenCalledWith(rayuela)
+  })
+
+  it('un libro leído sin páginas avisa que no va a sumar al Resumen', async () => {
+    const { u } = await elegir(ol)
+    expect(screen.queryByText(/no suma en tu Resumen/)).not.toBeInTheDocument()
+    await u.selectOptions(screen.getByLabelText('Estado'), 'leido')
+    expect(screen.getByText(/no suma en tu Resumen/)).toBeInTheDocument()
+    await u.type(screen.getByLabelText('Páginas de tu edición'), '200')
+    expect(screen.queryByText(/no suma en tu Resumen/)).not.toBeInTheDocument()
+  })
+
+  it('cada resultado muestra sus páginas para reconocer la edición', async () => {
+    b.buscarLibros.mockResolvedValue({ candidatos: [rayuela], fallaron: [] })
+    const u = userEvent.setup()
+    render(<FormLibro {...props()} />)
+    await buscar(u, 'Rayuela')
+    expect(await screen.findByRole('button', { name: /Rayuela.*635 páginas/ })).toBeInTheDocument()
+  })
+
   it('sin páginas en el candidato manda paginas 0', async () => {
     d.asegurarLibro.mockResolvedValue({ id: 'L2' })
     d.agregarEjemplar.mockResolvedValue({ id: 'e2' })

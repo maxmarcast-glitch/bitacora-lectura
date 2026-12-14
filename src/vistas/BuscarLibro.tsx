@@ -27,6 +27,8 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
   const [resultado, setResultado] = useState<Resultado | null>(null)
   const [elegido, setElegido] = useState<CandidatoLibro | null>(null)
   const [estado, setEstado] = useState<Estado>('porleer')
+  // El catálogo da las páginas de una edición cualquiera: se ofrecen para corregir, no se guardan a ciegas.
+  const [paginas, setPaginas] = useState('')
   const [expandida, setExpandida] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -50,17 +52,17 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
   }, [q])
 
   function elegir(c: CandidatoLibro) {
-    setElegido(c); setExpandida(false); setError(''); setEstado('porleer')
+    setElegido(c); setExpandida(false); setError(''); setEstado('porleer'); setPaginas(c.paginas ? String(c.paginas) : '')
   }
 
   async function agregar() {
     if (!elegido) return
     setError(''); setGuardando(true)
-    const paginas = elegido.paginas ?? 0
-    const fechas = estado === 'leyendo' ? { inicio: hoy() } : estado === 'leido' ? { fin: hoy(), pagina_actual: paginas } : {}
+    const total = Math.max(0, parseInt(paginas, 10) || 0)
+    const fechas = estado === 'leyendo' ? { inicio: hoy() } : estado === 'leido' ? { fin: hoy(), pagina_actual: total } : {}
     try {
       const libro = await asegurarLibro(elegido)
-      onGuardado(await agregarEjemplar(libro.id, { estado, paginas, ...fechas }))
+      onGuardado(await agregarEjemplar(libro.id, { estado, paginas: total, ...fechas }))
     } catch (e) {
       if (e instanceof YaEnBiblioteca && onYaEstaba) onYaEstaba(e.ejemplarId)
       else setError('No se pudo agregar el libro. Probá de nuevo.')
@@ -78,7 +80,6 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
           <div>
             <h2>{elegido.titulo}</h2>
             {elegido.autor && <span className="small">{elegido.autor}</span>}
-            {elegido.paginas ? <span className="small">{elegido.paginas} páginas</span> : null}
           </div>
         </div>
         {elegido.sinopsis && (
@@ -97,6 +98,13 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
             <option value="leido">Leído</option><option value="abandonado">Abandonado</option>
           </select>
         </label>
+        <label htmlFor="paginas-edicion">Páginas de tu edición</label>
+        <input id="paginas-edicion" className="field" type="number" min={0} inputMode="numeric" aria-describedby="paginas-ayuda" value={paginas} onChange={(e) => setPaginas(e.target.value)} />
+        <p className="small" id="paginas-ayuda">
+          {!(parseInt(paginas, 10) > 0) && estado === 'leido' ? 'Sin las páginas, este libro no suma en tu Resumen.'
+            : elegido.paginas ? 'El número viene del catálogo y cambia según la edición. Fijate en la tuya y corregilo si hace falta.'
+              : 'El catálogo no las tiene. Miralas en tu libro.'}
+        </p>
         {error && <p className="err" role="alert">{error}</p>}
         <div className="actions">
           <button className="btn text" type="button" onClick={onCancelar}>Cancelar</button>
@@ -126,7 +134,7 @@ export default function BuscarLibro({ onCancelar, onGuardado, onYaEstaba, onManu
             <li key={`${c.fuente}:${c.fuente_id}`}>
               <button type="button" className="resultado" onClick={() => elegir(c)}>
                 <Tapa libro={c} />
-                <span><b>{c.titulo}</b>{c.autor && <small>{c.autor}</small>}</span>
+                <span><b>{c.titulo}</b>{(c.autor || !!c.paginas) && <small>{[c.autor, c.paginas ? `${c.paginas} páginas` : ''].filter(Boolean).join(' · ')}</small>}</span>
               </button>
             </li>
           ))}
