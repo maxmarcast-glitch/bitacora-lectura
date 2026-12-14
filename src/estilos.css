@@ -225,3 +225,34 @@ nav.tabs a{position:relative}
 .opciones label{min-width:0}
 .charla .mini,.reporte .mini,.acciones-frase .mini{min-height:44px;display:inline-flex;align-items:center}
 .empty label{display:block;text-align:left;margin-bottom:16px}
+.volver{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-weight:700;text-decoration:none}
+.grupo h3[tabindex]:focus,.aporte:focus{outline:none}
+.grupo .descripcion{margin:0 0 16px;white-space:pre-wrap}
+.grupo .persona-dato .bar{display:block;width:min(220px,100%);margin-top:4px}
+.grupo .persona-dato a{color:inherit;display:inline-flex;align-items:center;min-height:32px}
+.grupo .panel>.personas+.personas{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.propuestas,.aportes>ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:14px}
+.propuestas li{display:flex;gap:14px}
+.propuestas li>div{min-width:0;flex:1;display:grid;gap:4px;justify-items:start}
+.propuestas p{margin:2px 0;white-space:pre-wrap}
+.lectura{display:grid;gap:8px}
+.lectura p,.compartir p{margin:0}
+.lectura .field{max-width:220px}
+.lectura textarea.field,.compartir .field{display:block;width:100%;max-width:none;margin-top:6px}
+.compartir{display:grid;gap:12px}
+.compartir .chips{margin:0}
+.compartir .chip{min-height:44px}
+.compartir label{margin:0}
+.aportes .panel{margin:0}
+.aportes .compartir,.aportes>p.panel{margin-bottom:16px}
+.aporte{display:grid;gap:10px}
+.aporte header{display:flex;gap:12px;align-items:center}
+.aporte header .persona-foto{width:36px;height:36px;font-size:.85rem}
+.aporte a{color:var(--primary);font-weight:700}
+.aporte>p{margin:0;white-space:pre-wrap}
+.aporte blockquote{margin:0;font-family:var(--f-quote);font-style:italic;font-size:1.12rem;line-height:1.5;white-space:pre-wrap}
+.aporte .nota{color:var(--muted);border-left:3px solid var(--line);padding-left:10px}
+.aporte .hilo{border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0}
+.etiqueta{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--primary-soft);font-size:.78rem;font-weight:700}
+.tapado{background:transparent;border-style:dashed}
+.tapado p{margin:0 0 8px}

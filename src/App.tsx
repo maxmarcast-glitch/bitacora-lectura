@@ -3,6 +3,7 @@ import { redirigir, useRuta } from './lib/ruta'
 import { cliente, useSesion } from './lib/cliente'
 import { obtenerPerfil } from './lib/datos'
 import { paraVos } from './lib/charlas'
+import { misGrupos } from './lib/grupos'
 import { CAMBIO_AMIGOS, misLectores } from './lib/lectores'
 import type { Perfil as PerfilT } from './lib/tipos'
 import Ingreso from './vistas/Ingreso'
@@ -11,6 +12,7 @@ import Frases from './vistas/Frases'
 import Amigos from './vistas/Amigos'
 import Charla from './vistas/Charla'
 import Recomendacion from './vistas/Recomendacion'
+import Grupo from './vistas/Grupo'
 import PerfilLector from './vistas/PerfilLector'
 import Resumen from './vistas/Resumen'
 import Perfil from './vistas/Perfil'
@@ -31,6 +33,7 @@ const SECCIONES: [keyof typeof ICONOS, string][] = [['biblioteca', 'Biblioteca']
 function usePendientes(activo: boolean): { pedidos: number; novedades: number } {
   const [pedidos, setPedidos] = useState(0)
   const [novedades, setNovedades] = useState(0)
+  const [grupos, setGrupos] = useState(0)
   useEffect(() => {
     if (!activo) return
     let turno = 0
@@ -38,6 +41,7 @@ function usePendientes(activo: boolean): { pedidos: number; novedades: number } 
       const mio = ++turno
       misLectores().then((l) => { if (mio === turno) setPedidos(l.filter((x) => x.relacion === 'recibida').length) }).catch(() => {})
       paraVos().then((p) => { if (mio === turno) setNovedades(p.items.filter((x) => x.nuevo).length) }).catch(() => {})
+      misGrupos().then((g) => { if (mio === turno) setGrupos(g.invitaciones.length + g.grupos.filter((x) => x.novedad).length) }).catch(() => {})
     }
     const alVolver = () => { if (document.visibilityState === 'visible') leer() }
     leer()
@@ -47,11 +51,12 @@ function usePendientes(activo: boolean): { pedidos: number; novedades: number } 
       turno = -1
       setPedidos(0)
       setNovedades(0)
+      setGrupos(0)
       window.removeEventListener(CAMBIO_AMIGOS, leer)
       document.removeEventListener('visibilitychange', alVolver)
     }
   }, [activo])
-  return { pedidos, novedades }
+  return { pedidos, novedades: novedades + grupos }
 }
 
 export default function App() {
@@ -106,7 +111,7 @@ export default function App() {
           <h1 className="brand">Bitácora <span>de lectura</span></h1>
           <nav className="tabs" aria-label="Secciones">
             {SECCIONES.map(([v, texto]) => (
-              <a key={v} href={`#${v}`} aria-current={vista === v || (v === 'amigos' && ['lector', 'frase', 'recomendacion'].includes(vista)) ? 'page' : undefined}
+              <a key={v} href={`#${v}`} aria-current={vista === v || (v === 'amigos' && ['lector', 'frase', 'recomendacion', 'grupo'].includes(vista)) ? 'page' : undefined}
                 aria-label={v === 'amigos' && detalle ? `Amigos, ${detalle}` : undefined}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={ICONOS[v]} /></svg>
                 {texto}
@@ -124,6 +129,7 @@ export default function App() {
             : vista === 'lector' ? <PerfilLector id={params.get('id') ?? ''} miId={usuario.id} />
             : vista === 'frase' ? <Charla key={params.get('id')} id={params.get('id') ?? ''} />
             : vista === 'recomendacion' ? <Recomendacion key={params.get('id')} id={params.get('id') ?? ''} />
+            : vista === 'grupo' ? <Grupo key={params.toString()} id={params.get('id') ?? ''} ronda={params.get('libro')} />
             : vista === 'frases' ? <Frases />
               : vista === 'resumen' ? <Resumen />
                 : vista === 'importar' ? <Importar /> : <Biblioteca visNotas={perfil?.vis_defaults?.notas} />}

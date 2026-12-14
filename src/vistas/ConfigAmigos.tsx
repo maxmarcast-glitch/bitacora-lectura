@@ -8,7 +8,7 @@ import type { AccionModerar, Bloqueado, Lector, MotivoReporte, Reporte } from '.
 
 const MOTIVO: Record<MotivoReporte, string> = { spam: 'Spam o propaganda', ofensivo: 'Contenido ofensivo', suplantacion: 'Se hace pasar por otra persona', otro: 'Otro motivo' }
 
-const QUE: Record<Reporte['tipo'], string> = { persona: '', comentario: 'un comentario', recomendacion: 'una recomendación', respuesta: 'un mensaje' }
+const QUE: Record<Reporte['tipo'], string> = { persona: '', comentario: 'un comentario', recomendacion: 'una recomendación', respuesta: 'un mensaje', aporte: 'algo que compartió en un grupo', respuesta_grupo: 'una respuesta en un grupo' }
 
 // Cada lista se carga por su cuenta: si una falla, las demás y el resto de Configuración siguen andando.
 export default function ConfigAmigos({ avisar }: { avisar: (mensaje: string, error?: boolean) => void }) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import BotonAmistad from '../componentes/BotonAmistad'
 import FilaLector from '../componentes/FilaLector'
+import MisGrupos from '../componentes/MisGrupos'
 import ParaVos from '../componentes/ParaVos'
 import Toast, { type AvisoToast } from '../componentes/Toast'
 import { paraVos } from '../lib/charlas'
@@ -82,6 +83,7 @@ export default function Amigos() {
       {novedades?.suspendida && <p className="err" role="alert">Tu cuenta está suspendida. Tu Bitácora sigue acá, pero no podés ver a otras personas ni ellas a vos.</p>}
       {grupo('Te quieren agregar', de('recibida'))}
       <ParaVos items={novedades?.items ?? []} />
+      <MisGrupos avisar={avisar} />
 
       <section className="panel" aria-label="Buscar">
         <label htmlFor="buscar-lectores">Buscar lectores</label>

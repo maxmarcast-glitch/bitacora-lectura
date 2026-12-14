@@ -289,3 +289,23 @@ describe('Navegación: pedidos de amistad', () => {
     expect(screen.getByRole('link', { name: 'Amigos' })).toHaveAttribute('aria-current', 'page')
   })
 })
+
+const gr = vi.hoisted(() => ({ misGrupos: vi.fn(), verGrupo: vi.fn() }))
+vi.mock('../src/lib/grupos', async (original) => ({ ...(await original<typeof import('../src/lib/grupos')>()), ...gr }))
+beforeEach(() => { gr.misGrupos.mockReset().mockResolvedValue({ invitaciones: [], grupos: [] }); gr.verGrupo.mockReset().mockResolvedValue(null) })
+
+describe('Grupos en la navegación', () => {
+  it('invitaciones y grupos con novedades suman en Amigos', async () => {
+    const g = (id: string, novedad: string | null) => ({ id, nombre: id, etapa: 'votacion', titulo: null, integrantes: 1, novedad, ronda: 'r' + id })
+    gr.misGrupos.mockResolvedValue({ invitaciones: [{ id: 'g0', nombre: 'X', de: { id: 'u2', nombre: 'Bea', foto_url: null }, integrantes: [] }], grupos: [g('g1', 'libro'), g('g2', null)] })
+    await montar('#biblioteca')
+    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Secciones' })).getByRole('link', { name: /Amigos/ })).toHaveTextContent('2'))
+  })
+
+  it('#grupo abre ese grupo, con Amigos marcada', async () => {
+    await montar('#grupo?id=g1&libro=r1')
+    expect(await screen.findByText('Este grupo ya no está disponible.')).toBeInTheDocument()
+    expect(gr.verGrupo).toHaveBeenCalledWith('g1', 'r1')
+    expect(within(screen.getByRole('navigation', { name: 'Secciones' })).getByRole('link', { name: /Amigos/ })).toHaveAttribute('aria-current', 'page')
+  })
+})

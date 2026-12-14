@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-export type Vista = 'biblioteca' | 'frases' | 'amigos' | 'lector' | 'frase' | 'recomendacion' | 'resumen' | 'perfil' | 'configuracion' | 'importar'
-const VISTAS: Vista[] = ['biblioteca', 'frases', 'amigos', 'lector', 'frase', 'recomendacion', 'resumen', 'perfil', 'configuracion', 'importar']
+export type Vista = 'biblioteca' | 'frases' | 'amigos' | 'lector' | 'frase' | 'recomendacion' | 'grupo' | 'resumen' | 'perfil' | 'configuracion' | 'importar'
+const VISTAS: Vista[] = ['biblioteca', 'frases', 'amigos', 'lector', 'frase', 'recomendacion', 'grupo', 'resumen', 'perfil', 'configuracion', 'importar']
 
 export interface Ruta { vista: Vista; params: URLSearchParams }
 
@@ -37,3 +37,5 @@ export const hashAgregar = (vista: 'biblioteca' | 'frases') => `#${vista}?agrega
 export const hashFrase = (id: string) => `#frase?id=${encodeURIComponent(id)}`
 export const hashRecomendacion = (id: string) => `#recomendacion?id=${encodeURIComponent(id)}`
 export const hashLector = (id: string) => `#lector?id=${encodeURIComponent(id)}`
+// Con `ronda`, un libro ya leído en el grupo.
+export const hashGrupo = (id: string, ronda?: string) => `#grupo?id=${encodeURIComponent(id)}${ronda ? `&libro=${encodeURIComponent(ronda)}` : ''}`
