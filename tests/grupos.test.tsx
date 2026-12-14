@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
@@ -21,12 +21,12 @@ import Grupo from '../src/vistas/Grupo'
 
 const p = (id: string, nombre: string) => ({ id, nombre, foto_url: null })
 const libro = { id: null, fuente: 'manual' as const, titulo: 'Rayuela', autor: 'Julio Cortázar', paginas: 600, tapa_url: null, sinopsis: null }
-const yo: Integrante = { persona: p('u1', 'Ana'), soy_yo: true, coordina: false, estado: 'activo', avance: null }
-const bea: Integrante = { persona: p('u2', 'Bea'), soy_yo: false, coordina: true, estado: 'activo', avance: 40 }
+const yo: Integrante = { persona: p('u1', 'Ana'), soy_yo: true, coordina: false, estado: 'activo', avance: null, termino: false }
+const bea: Integrante = { persona: p('u2', 'Bea'), soy_yo: false, coordina: true, estado: 'activo', avance: 40, termino: false }
 const propuesta = (id: string, titulo: string, votos: number, extra: Partial<Propuesta> = {}): Propuesta => ({ id, libro: { ...libro, titulo }, mia: false, persona: p('u2', 'Bea'), motivo: '', votos, mi_voto: false, ...extra })
 const aporte = (extra: Partial<Aporte> = {}): Aporte => ({ id: 'a1', tipo: 'frase', texto: 'Andábamos sin buscarnos', comentario: '', pagina: 50, creado: '2026-12-01T10:00:00Z', autor: p('u2', 'Bea'), mio: false, borrable: false, tapado: false, respuestas: [], ...extra })
 const ronda = (extra: Partial<Ronda> = {}): Ronda => ({ id: 'r1', estado: 'votacion', elegida: null, terminada: null, libro: null, propuestas: [], mi_lectura: null, tengo: null, aportes: [], cierres: [], ...extra })
-const leyendo = (extra: Partial<Ronda> = {}) => ronda({ estado: 'leyendo', libro, mi_lectura: { ejemplar_id: 'e1', pagina_actual: 10, paginas: 300, estado: 'leyendo' }, ...extra })
+const leyendo = (extra: Partial<Ronda> = {}) => ronda({ estado: 'leyendo', libro, mi_lectura: { ejemplar_id: 'e1', pagina_actual: 10, paginas: 300, estado: 'leyendo', inicio: '2026-12-01' }, ...extra })
 const grupo = (r: Ronda, extra: Partial<TGrupo> = {}): TGrupo => ({ id: 'g1', nombre: 'Los jueves', descripcion: '', coordino: false, integrantes: [bea, yo], ronda: r, historial: [], ...extra })
 const coordino = { coordino: true, integrantes: [{ ...yo, coordina: true }, { ...bea, coordina: false }] }
 
@@ -96,7 +96,7 @@ describe('Mis grupos, dentro de Amigos', () => {
     await userEvent.type(screen.getByLabelText('Nombre'), ' Los jueves ')
     g.crearGrupo.mockRejectedValueOnce(new Error('limite')).mockResolvedValue('g9')
     await tocar('Crear')
-    expect(await screen.findByText(/Ya creaste 10 grupos/)).toBeInTheDocument()
+    expect(await screen.findByText(/Ya coordinás 10 grupos/)).toBeInTheDocument()
     await tocar('Crear')
     expect(g.crearGrupo).toHaveBeenLastCalledWith('Los jueves', '')
     await waitFor(() => expect(window.location.hash).toBe('#grupo?id=g9'))
@@ -295,3 +295,98 @@ describe('Integrantes y cierre', () => {
     expect(screen.queryByLabelText('Compartir con el grupo')).toBeNull()
   })
 })
+
+describe('Cambios mientras estoy en la pantalla', () => {
+  const alVolver = async (datos: TGrupo | null) => {
+    g.verGrupo.mockResolvedValue(datos)
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+
+  it('terminar desde el enlace directo a ese libro también actualiza la pantalla', async () => {
+    window.location.hash = '#grupo?id=g1&libro=r1'
+    await montar(grupo(leyendo(), coordino), 'r1')
+    await tocar('Terminar la lectura del grupo')
+    g.verGrupo.mockResolvedValue(grupo(leyendo({ estado: 'terminado' }), coordino))
+    await tocar('Terminar')
+    expect(await screen.findByText('Leído en el grupo')).toBeInTheDocument()
+  })
+
+  it('si terminan la lectura mientras escribo, mi texto y mi comentario siguen a la vista', async () => {
+    await montar(grupo(leyendo()))
+    await userEvent.type(screen.getByLabelText(/La frase/), 'A medias')
+    await userEvent.type(screen.getByLabelText('Tu comentario (opcional)'), 'Y esto')
+    await userEvent.type(screen.getByLabelText('Página de tu edición (opcional)'), '7')
+    expect(screen.queryByLabelText('Lo que estabas escribiendo')).toBeNull()
+    await alVolver(grupo(ronda({ id: 'r2' })))
+    expect(await screen.findByLabelText('Lo que estabas escribiendo')).toHaveValue('A medias\n\nY esto')
+    await alVolver(grupo(leyendo({ id: 'r2' })))
+    expect(await screen.findByLabelText(/La frase/)).toHaveValue('')
+  })
+
+  it('si borran lo que estaba respondiendo, mi respuesta sigue a la vista', async () => {
+    await montar(grupo(leyendo({ aportes: [aporte()] })))
+    await tocar('Responder a frase de Bea')
+    await userEvent.type(screen.getByLabelText('Escribí una respuesta'), 'Coincido')
+    await alVolver(grupo(leyendo()))
+    expect(await screen.findByLabelText('Lo que estabas escribiendo')).toHaveValue('Coincido')
+  })
+
+  it('si se quedan sin votos con el cierre abierto, no se rompe', async () => {
+    await montar(grupo(ronda({ propuestas: [propuesta('p1', 'Uno', 1)] }), coordino))
+    await tocar('Cerrar la votación')
+    await alVolver(grupo(ronda({ propuestas: [propuesta('p1', 'Uno', 0)] }), coordino))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByText('Uno')).toBeInTheDocument()
+  })
+
+  it('si el empate se deshace con el cierre abierto, vale la que quedó primera', async () => {
+    await montar(grupo(ronda({ propuestas: [propuesta('p1', 'Uno', 1), propuesta('p2', 'Dos', 1)] }), coordino))
+    await tocar('Cerrar la votación')
+    await alVolver(grupo(ronda({ propuestas: [propuesta('p1', 'Uno', 1), propuesta('p2', 'Dos', 2)] }), coordino))
+    await screen.findByText(/Gana «Dos»/)
+    await tocar('Empezar a leerlo')
+    expect(g.elegirLibro).toHaveBeenCalledWith('p2')
+  })
+})
+
+describe('Detalles al compartir y al avanzar', () => {
+  it('una página inválida no se manda como si no tuviera página', async () => {
+    await montar(grupo(leyendo()))
+    await userEvent.type(screen.getByLabelText(/La frase/), 'Algo')
+    await userEvent.type(screen.getByLabelText('Página de tu edición (opcional)'), '0')
+    await tocar('Compartir')
+    expect(screen.getByRole('alert')).toHaveTextContent('Revisá el número de página.')
+    expect(g.compartirAporte).not.toHaveBeenCalled()
+  })
+
+  it('una frase de más de 2000 letras se explica y no se manda', async () => {
+    d.listarFrasesDeEjemplar.mockResolvedValue([{ id: 'f1', texto: 'a'.repeat(2001), pagina: null }])
+    await montar(grupo(leyendo()))
+    await userEvent.selectOptions(await screen.findByLabelText('Traer una de mis frases'), 'f1')
+    await tocar('Compartir')
+    expect(screen.getByRole('alert')).toHaveTextContent('hasta 2000 letras')
+    expect(g.compartirAporte).not.toHaveBeenCalled()
+  })
+
+  it('traer una frase no pisa lo que ya escribí', async () => {
+    d.listarFrasesDeEjemplar.mockResolvedValue([{ id: 'f1', texto: 'Guardada', pagina: null }])
+    await montar(grupo(leyendo()))
+    await screen.findByLabelText('Traer una de mis frases')
+    await userEvent.type(screen.getByLabelText(/La frase/), 'Mía')
+    expect(screen.queryByLabelText('Traer una de mis frases')).toBeNull()
+  })
+
+  it('retomar un libro desde el grupo pone la fecha de inicio', async () => {
+    await montar(grupo(leyendo({ mi_lectura: { ejemplar_id: 'e1', pagina_actual: 0, paginas: 300, estado: 'porleer', inicio: null } })))
+    await userEvent.type(screen.getByLabelText('¿Por qué página vas?'), '5')
+    await tocar('Guardar')
+    expect(d.actualizarEjemplar).toHaveBeenCalledWith('e1', { pagina_actual: 5, estado: 'leyendo', inicio: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) })
+  })
+
+  it('llegar a la última página no es haberlo terminado', async () => {
+    await montar(grupo(leyendo(), { integrantes: [{ ...bea, avance: 100, termino: false }, { ...yo, avance: 99 }] }))
+    expect(screen.getByText('Va por el 100%')).toBeInTheDocument()
+    expect(screen.getByText(/De 300 \(99%\)/)).toBeInTheDocument()
+  })
+})
+

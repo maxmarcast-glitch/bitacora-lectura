@@ -109,23 +109,32 @@ function UnAporte({ grupo: g, aporte: a, enfocar, borradores, setBorrador, viejo
 function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Props) {
   const { ronda: r } = g
   const mia = r.mi_lectura!
-  const texto = borradores.nuevo ?? ''
-  const setTexto = (t: string) => setBorrador('nuevo', t)
+  // Por ronda: lo escrito sobre un libro no aparece en el formulario del siguiente.
+  const campo = (nombre: string) => `${r.id}:${nombre}`
+  const texto = borradores[campo('texto')] ?? ''
+  const setTexto = (t: string) => setBorrador(campo('texto'), t)
+  const comentario = borradores[campo('comentario')] ?? ''
+  const setComentario = (t: string) => setBorrador(campo('comentario'), t)
   // Plegado para que lo compartido quede a la vista; abierto si había algo a medio escribir.
   const [abierto, setAbierto] = useState(!!texto)
   const [tipo, setTipo] = useState<TipoAporte>('frase')
-  const [comentario, setComentario] = useState('')
   const [pagina, setPagina] = useState('')
   const [frases, setFrases] = useState<Frase[]>([])
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const enCurso = useRef(false)
+  const campoPagina = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let vigente = true
     listarFrasesDeEjemplar(mia.ejemplar_id).then((l) => vigente && setFrases(l)).catch(() => {}) // sin ellas se escribe igual
     return () => { vigente = false }
   }, [mia.ejemplar_id])
+
+  const esFrase = tipo === 'frase'
+  const tope = esFrase ? 2000 : 5000
+  // Para no pisar lo que ya escribió, se ofrecen solo con el campo vacío o con otra frase recién traída.
+  const puedeTraer = esFrase && frases.length > 0 && (!texto.trim() || frases.some((f) => f.texto === texto))
 
   function traer(id: string) {
     const f = frases.find((x) => x.id === id)
@@ -136,6 +145,9 @@ function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Prop
     e.preventDefault()
     if (enCurso.current) return
     if (!texto.trim()) { setError('Escribí qué querés compartir.'); return }
+    if (texto.trim().length > tope) { setError(`Puede tener hasta ${tope} letras y tiene ${texto.trim().length}.`); return }
+    // Una página mal escrita no se toma como «sin página»: quedaría a la vista de todos.
+    if (campoPagina.current?.validity.badInput || (pagina && !/^0*[1-9]\d*$/.test(pagina))) { setError('Revisá el número de página.'); return }
     enCurso.current = true
     setError('')
     setEnviando(true)
@@ -152,7 +164,6 @@ function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Prop
     }
   }
 
-  const esFrase = tipo === 'frase'
   return (
     <details className="panel compartir-caja" open={abierto} onToggle={(e) => setAbierto(e.currentTarget.open)}>
     <summary>Compartir algo</summary>
@@ -160,7 +171,7 @@ function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Prop
       <div role="group" aria-label="Qué querés compartir" className="chips">
         {TIPOS.map(([k, t]) => <button key={k} type="button" className="chip" aria-pressed={tipo === k} onClick={() => setTipo(k)}>{t}</button>)}
       </div>
-      {esFrase && frases.length > 0 && (
+      {puedeTraer && (
         <label>Traer una de mis frases
           <select className="field" value="" onChange={(e) => traer(e.target.value)}>
             <option value="">Elegí una, o escribila abajo</option>
@@ -169,10 +180,10 @@ function Compartir({ grupo: g, borradores, setBorrador, recargar, avisar }: Prop
         </label>
       )}
       <label>{esFrase ? 'La frase, tal como está en el libro' : 'Lo que querés decir'}
-        <textarea className="field" rows={4} maxLength={5000} value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <textarea className="field" rows={4} maxLength={tope} value={texto} onChange={(e) => setTexto(e.target.value)} />
       </label>
       {esFrase && <label>Tu comentario (opcional)<textarea className="field" rows={2} maxLength={1000} value={comentario} onChange={(e) => setComentario(e.target.value)} /></label>}
-      <label>Página de tu edición (opcional)<input className="field" type="number" min={1} max={mia.paginas || undefined} inputMode="numeric" aria-describedby="ayuda-pagina" value={pagina} onChange={(e) => setPagina(e.target.value)} /></label>
+      <label>Página de tu edición (opcional)<input ref={campoPagina} className="field" type="number" min={1} max={mia.paginas || undefined} inputMode="numeric" aria-describedby="ayuda-pagina" value={pagina} onChange={(e) => setPagina(e.target.value)} /></label>
       <p className="small" id="ayuda-pagina">{pagina ? 'Queda tapado para quien todavía no llegó hasta ahí.' : 'Sin página se ve siempre: ojo con contar partes del libro.'}</p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="actions"><button type="submit" className="btn" disabled={enviando}>Compartir</button></div>

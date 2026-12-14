@@ -30,13 +30,13 @@ export interface InvitacionGrupo { id: string; nombre: string; de: Persona; inte
 export interface GrupoEnLista { id: string; nombre: string; etapa: 'votacion' | 'leyendo'; titulo: string | null; integrantes: number; novedad: 'respuesta' | 'libro' | 'votacion' | null; ronda: string }
 export interface MisGrupos { invitaciones: InvitacionGrupo[]; grupos: GrupoEnLista[] }
 // avance: porcentaje, o null si no se sumó a la lectura.
-export interface Integrante { persona: Persona; soy_yo: boolean; coordina: boolean; estado: 'activo' | 'invitado'; avance: number | null }
+export interface Integrante { persona: Persona; soy_yo: boolean; coordina: boolean; estado: 'activo' | 'invitado'; avance: number | null; termino: boolean }
 export interface Propuesta { id: string; libro: LibroRecomendado; mia: boolean; persona: Persona | null; motivo: string; votos: number; mi_voto: boolean }
 export type TipoAporte = 'frase' | 'opinion' | 'idea' | 'analisis'
 export interface Aporte { id: string; tipo: TipoAporte; texto: string; comentario: string; pagina: number | null; creado: string; autor: Persona; mio: boolean; borrable: boolean; tapado: boolean; respuestas: Mensaje[] }
 export interface Ronda {
   id: string; estado: 'votacion' | 'leyendo' | 'terminado'; elegida: string | null; terminada: string | null; libro: LibroRecomendado | null; propuestas: Propuesta[]
-  mi_lectura: { ejemplar_id: string; pagina_actual: number; paginas: number; estado: Estado } | null
+  mi_lectura: { ejemplar_id: string; pagina_actual: number; paginas: number; estado: Estado; inicio: string | null } | null
   // El mismo libro en mi biblioteca, si todavía no me sumé.
   tengo: { paginas: number } | null
   aportes: Aporte[]; cierres: { persona: Persona; mio: boolean; puntaje: number; texto: string }[]

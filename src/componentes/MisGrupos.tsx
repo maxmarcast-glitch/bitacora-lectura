@@ -83,7 +83,7 @@ export default function MisGrupos({ avisar }: { avisar: (mensaje: string, error?
       ) : <p className="small">Leé un mismo libro con tus amigos: lo eligen votando y comparten frases e ideas solo entre ustedes.</p>)}
       <button type="button" className="btn tonal" onClick={() => setCreando(true)}>Crear grupo</button>
       {creando && (
-        <FormGrupo titulo="Crear grupo de lectura" accion="Crear" onCerrar={() => setCreando(false)} limite="Ya creaste 10 grupos, que es el máximo. Borrá alguno para crear otro."
+        <FormGrupo titulo="Crear grupo de lectura" accion="Crear" onCerrar={() => setCreando(false)} limite="Ya coordinás 10 grupos, que es el máximo. Borrá alguno o pasale la coordinación a otra persona."
           enviar={async (nombre, descripcion) => { window.location.hash = hashGrupo(await crearGrupo(nombre, descripcion)) }} />
       )}
     </section>

@@ -11,7 +11,7 @@ import FormGrupo from './FormGrupo'
 interface Props { grupo: Grupo; recargar: () => Promise<void>; avisar: (mensaje: string, error?: boolean) => void }
 type Pregunta = { titulo: string; texto: string; accion: string; hacer: () => Promise<unknown>; despues?: () => void }
 
-const avanceTexto = (i: Integrante) => (i.avance === null ? 'Todavía no se sumó a la lectura' : i.avance === 100 ? 'Ya lo terminó' : `Va por el ${i.avance}%`)
+const avanceTexto = (i: Integrante) => (i.avance === null ? 'Todavía no se sumó a la lectura' : i.termino ? 'Ya lo terminó' : `Va por el ${i.avance}%`)
 
 // Quiénes están, por dónde va cada uno y, si coordino, cómo se maneja el grupo.
 export default function Integrantes({ grupo: g, recargar, avisar }: Props) {
@@ -33,7 +33,7 @@ export default function Integrantes({ grupo: g, recargar, avisar }: Props) {
             <span>{i.soy_yo ? <b>Vos</b> : <a href={hashLector(i.persona.id)}><b>{nombre}</b></a>}{i.coordina && <span className="small"> · coordina</span>}</span>
             {i.estado === 'invitado' ? <span className="small">Todavía no respondió la invitación</span> : leyendo && (
               <>
-                <span className="small">{i.soy_yo && i.avance !== null ? (i.avance === 100 ? 'Ya lo terminaste' : `Vas por el ${i.avance}%`) : i.soy_yo ? 'Todavía no te sumaste a la lectura' : avanceTexto(i)}</span>
+                <span className="small">{i.soy_yo && i.avance !== null ? (i.termino ? 'Ya lo terminaste' : `Vas por el ${i.avance}%`) : i.soy_yo ? 'Todavía no te sumaste a la lectura' : avanceTexto(i)}</span>
                 {i.avance !== null && <span className="bar" aria-hidden="true"><i style={{ width: `${i.avance}%` }} /></span>}
               </>
             )}

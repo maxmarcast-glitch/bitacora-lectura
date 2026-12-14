@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { hoy, pct } from '../../lib/bitacora'
+import { hoy } from '../../lib/bitacora'
 import { actualizarEjemplar } from '../../lib/datos'
 import { cerrarLectura, mensajeError, sumarmeALectura } from '../../lib/grupos'
+import { motivoError } from '../../lib/rpc'
+import { hashGrupo } from '../../lib/ruta'
 import type { Ejemplar, Grupo } from '../../lib/tipos'
 import Confirmar from '../Confirmar'
 import Tapa from '../Tapa'
@@ -15,6 +17,7 @@ export default function Lectura({ grupo: g, recargar, avisar }: Props) {
   const { ronda: r } = g
   const libro = r.libro!
   const mia = r.mi_lectura
+  const avance = g.integrantes.find((i) => i.soy_yo)?.avance ?? 0
   const [pagina, setPagina] = useState(String(mia?.pagina_actual || ''))
   const [paginas, setPaginas] = useState(String(libro.paginas || ''))
   const [terminar, setTerminar] = useState(false)
@@ -50,7 +53,7 @@ export default function Lectura({ grupo: g, recargar, avisar }: Props) {
     const p = entero(pagina)
     if (mia!.paginas && p > mia!.paginas) { avisar(`Tu edición tiene ${mia!.paginas} páginas. Si no es así, corregilo en tu Biblioteca.`, true); return }
     const cambios: Partial<Ejemplar> = { pagina_actual: p }
-    if (mia!.estado !== 'leyendo') cambios.estado = 'leyendo'
+    if (mia!.estado !== 'leyendo') { cambios.estado = 'leyendo'; cambios.inicio = mia!.inicio || hoy() }
     void hacer(() => actualizarEjemplar(mia!.ejemplar_id, cambios), 'Avance guardado.')
   }
 
@@ -81,7 +84,7 @@ export default function Lectura({ grupo: g, recargar, avisar }: Props) {
         <form className="lectura" onSubmit={guardar}>
           <label>¿Por qué página vas?<input className="field" type="number" min={0} max={mia.paginas || undefined} inputMode="numeric" value={pagina} onChange={(e) => setPagina(e.target.value)} /></label>
           <p className="small">
-            {mia.paginas ? `De ${mia.paginas} (${pct(mia)}%). ` : 'Sin las páginas de tu edición no podemos calcular tu porcentaje. '}
+            {mia.paginas ? `De ${mia.paginas} (${avance}%). ` : 'Sin las páginas de tu edición no podemos calcular tu porcentaje. '}
             <a href={`#biblioteca?libro=${mia.ejemplar_id}`}>Ver en tu Biblioteca</a>
           </p>
           <div className="actions">
@@ -96,8 +99,16 @@ export default function Lectura({ grupo: g, recargar, avisar }: Props) {
         <Confirmar titulo="Terminar la lectura" accion="Terminar" texto={`«${libro.titulo}» pasa a los libros leídos en el grupo, se destapa todo lo compartido y se abre la votación del próximo. No se puede volver atrás.`}
           onCerrar={() => setTerminar(false)}
           onConfirmar={async () => {
-            try { await cerrarLectura(r.id) } catch (e) { avisar(mensajeError(e), true); return false }
-            window.location.hash = `#grupo?id=${encodeURIComponent(g.id)}&libro=${encodeURIComponent(r.id)}`
+            try { await cerrarLectura(r.id) } catch (e) {
+              const ya = motivoError(e) === 'cambio'
+              avisar(ya ? 'La lectura ya estaba terminada.' : mensajeError(e), true)
+              if (ya) await recargar()
+              return ya
+            }
+            // Si ya estaba en el enlace de este libro, cambiar la dirección no actualiza nada.
+            const destino = hashGrupo(g.id, r.id)
+            if (window.location.hash === destino) await recargar()
+            else window.location.hash = destino
             return true
           }} />
       )}

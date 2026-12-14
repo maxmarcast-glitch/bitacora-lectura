@@ -69,7 +69,7 @@ export default function Votacion({ grupo: g, recargar, avisar }: Props) {
       {g.coordino && !!propuestas.length && !primeras.length && <p className="small">Vas a poder cerrar la votación cuando haya al menos un voto.</p>}
 
       {dialogo === 'proponer' && <Proponer grupo={g} recargar={recargar} avisar={avisar} onCerrar={() => setDialogo(null)} />}
-      {dialogo === 'cerrar' && <Cerrar primeras={primeras} recargar={recargar} avisar={avisar} onCerrar={() => setDialogo(null)} />}
+      {dialogo === 'cerrar' && primeras.length > 0 && <Cerrar primeras={primeras} recargar={recargar} avisar={avisar} onCerrar={() => setDialogo(null)} />}
       {quitar && (
         <Confirmar titulo="Quitar propuesta" accion="Quitar" texto={`¿Quitar «${quitar.libro.titulo}» de la votación?${quitar.votos ? ' También se pierden sus votos.' : ''}`} onCerrar={() => setQuitar(null)}
           onConfirmar={async () => {
@@ -82,7 +82,9 @@ export default function Votacion({ grupo: g, recargar, avisar }: Props) {
 
 function Cerrar({ primeras, recargar, avisar, onCerrar }: { primeras: Propuesta[]; recargar: () => Promise<void>; avisar: Props['avisar']; onCerrar: () => void }) {
   const empate = primeras.length > 1
-  const [elegida, setElegida] = useState(empate ? '' : primeras[0].id)
+  const [marcada, setElegida] = useState('')
+  // Los votos pueden cambiar con esto abierto: vale solo si sigue entre las más votadas.
+  const elegida = empate ? primeras.find((p) => p.id === marcada)?.id : primeras[0].id
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const enCurso = useRef(false)

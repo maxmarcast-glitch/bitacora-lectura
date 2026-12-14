@@ -276,6 +276,34 @@ describe.skipIf(!baseUrl || !env.DATABASE_URL_DEV)('grupos de lectura (rama dev)
     expect((await ver(B, g)).coordino).toBe(true);
   });
 
+  it('el grupo nunca queda sin quien lo maneje, aunque suspendan a todos y vuelva uno', async () => {
+    const g = await grupo([B]);
+    await rpc(A, 'invitar_a_grupo', { grupo: g, personas: [C.id] });
+    await sql('insert into public.suspendidos (usuario_id) values ($1)', [B.id]);
+    await sql('insert into public.suspendidos (usuario_id) values ($1)', [A.id]);
+    await sql('delete from public.suspendidos where usuario_id = $1', [B.id]);
+    expect((await ver(B, g)).coordino).toBe(true);
+    // La invitación sigue en pie, ahora a nombre de quien coordina.
+    expect((await rpc(C, 'mis_grupos')).invitaciones).toMatchObject([{ id: g, de: { id: B.id } }]);
+  });
+
+  it('terminada la lectura no se sigue viendo por dónde va cada uno', async () => {
+    const { g, r } = await leyendo();
+    const e = await sumarse(B, r, 100);
+    await B.db.from('ejemplares').update({ pagina_actual: 100 }).eq('id', e);
+    const deB = async () => (await ver(A, g, r)).integrantes.find((x: any) => x.persona.id === B.id);
+    expect(await deB()).toMatchObject({ avance: 100, termino: false });
+    await rpc(A, 'cerrar_lectura', { ronda: r });
+    expect(await deB()).toMatchObject({ avance: null });
+  });
+
+  it('una frase llega hasta 2000 letras', async () => {
+    const { r } = await leyendo();
+    await sumarse(A, r);
+    await expect(compartir(A, r, { tipo: 'frase', texto: 'a'.repeat(2001) })).rejects.toThrow('texto');
+    await compartir(A, r, { tipo: 'analisis', texto: 'a'.repeat(2001) });
+  });
+
   it('se puede reportar lo de un grupo y moderarlo; desde afuera no deja rastro', async () => {
     const { r } = await leyendo();
     await sumarse(B, r, 100);
